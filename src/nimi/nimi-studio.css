@@ -1,0 +1,479 @@
+#nimi-studio-root {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 90;
+  font-family: 'Chivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.nimi-studio-drawer {
+  position: fixed;
+  top: 52px;
+  right: 16px;
+  bottom: 16px;
+  width: min(440px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  background: rgba(10, 12, 18, 0.92);
+  color: #f3f6fb;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 14px;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(16px);
+  pointer-events: auto;
+  overflow: hidden;
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+.nimi-studio-drawer.is-closed {
+  display: none;
+  pointer-events: none;
+}
+
+.nimi-studio-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(18, 22, 33, 0.72);
+}
+
+.nimi-studio-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.nimi-studio-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.nimi-studio-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.nimi-studio-tab {
+  border: 0;
+  background: transparent;
+  color: #aeb8cc;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.nimi-studio-tab:hover {
+  color: #ffffff;
+}
+
+.nimi-studio-tab.is-active {
+  background: rgba(44, 230, 216, 0.2);
+  color: #9ffef5;
+}
+
+.nimi-studio-close {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #d7dfef;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nimi-studio-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.nimi-studio-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nimi-studio-panel.is-hidden {
+  display: none;
+}
+
+.nimi-studio-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.nimi-model-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.nimi-model-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #9ba7be;
+  font-weight: 700;
+}
+
+.nimi-mode-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.nimi-mode-btn {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: #c8d2e6;
+  padding: 7px 8px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.nimi-mode-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.nimi-mode-btn.is-active {
+  background: rgba(250, 9, 162, 0.22);
+  border-color: rgba(250, 9, 162, 0.72);
+  color: #ffd0ef;
+}
+
+.nimi-field-label {
+  display: block;
+  font-size: 12px;
+  color: #c3cde0;
+  margin-bottom: 5px;
+  font-weight: 600;
+}
+
+.nimi-textarea,
+.nimi-input {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(5, 7, 12, 0.85);
+  color: #f5f8ff;
+  font-family: inherit;
+  font-size: 13px;
+  padding: 9px 11px;
+  outline: none;
+  resize: vertical;
+}
+
+.nimi-textarea:focus,
+.nimi-input:focus {
+  border-color: #2ce6d8;
+  box-shadow: 0 0 0 2px rgba(44, 230, 216, 0.18);
+}
+
+.nimi-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nimi-chip {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #ccd6eb;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.nimi-chip:hover {
+  background: rgba(44, 230, 216, 0.16);
+  border-color: rgba(44, 230, 216, 0.55);
+  color: #ffffff;
+}
+
+.nimi-action-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.nimi-btn {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: #eef3fb;
+  padding: 7px 12px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+
+.nimi-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.36);
+}
+
+.nimi-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.nimi-btn-primary {
+  background: linear-gradient(135deg, rgba(44, 230, 216, 0.28), rgba(250, 9, 162, 0.28));
+  border-color: rgba(44, 230, 216, 0.65);
+  color: #ffffff;
+}
+
+.nimi-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(44, 230, 216, 0.42), rgba(250, 9, 162, 0.42));
+}
+
+.nimi-btn-accent {
+  background: rgba(44, 230, 216, 0.18);
+  border-color: rgba(44, 230, 216, 0.55);
+  color: #a6fff7;
+}
+
+.nimi-btn-danger {
+  background: rgba(255, 84, 112, 0.16);
+  border-color: rgba(255, 84, 112, 0.45);
+  color: #ffb3c0;
+}
+
+.nimi-status-banner {
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.45;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #d6e0f2;
+}
+
+.nimi-status-banner.is-hidden {
+  display: none;
+}
+
+.nimi-status-banner.is-info {
+  border-color: rgba(44, 230, 216, 0.35);
+  background: rgba(44, 230, 216, 0.1);
+  color: #b7fff8;
+}
+
+.nimi-status-banner.is-warn {
+  border-color: rgba(255, 207, 112, 0.45);
+  background: rgba(255, 207, 112, 0.12);
+  color: #ffe2a8;
+}
+
+.nimi-status-banner.is-error {
+  border-color: rgba(255, 96, 120, 0.5);
+  background: rgba(255, 96, 120, 0.14);
+  color: #ffc2cc;
+}
+
+.nimi-output-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(4, 6, 11, 0.85);
+}
+
+.nimi-output-box.is-hidden {
+  display: none;
+}
+
+.nimi-code-preview {
+  margin: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(15, 19, 28, 0.92);
+  color: #9bf7ec;
+  font-family: ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.nimi-explain-preview {
+  margin: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(15, 19, 28, 0.92);
+  color: #e9effc;
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.nimi-library-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.nimi-library-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nimi-library-section-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #eef3fc;
+  letter-spacing: 0.02em;
+}
+
+.nimi-library-meta {
+  font-size: 11px;
+  color: #95a3bd;
+}
+
+.nimi-save-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.nimi-patch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nimi-patch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(6, 9, 15, 0.8);
+}
+
+.nimi-patch-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nimi-patch-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nimi-patch-date {
+  font-size: 11px;
+  color: #8f9db6;
+  white-space: nowrap;
+}
+
+.nimi-patch-snippet {
+  margin: 0;
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #a6d7d2;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 46px;
+  overflow: hidden;
+}
+
+.nimi-patch-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.nimi-patch-card-actions .nimi-btn {
+  padding: 4px 9px;
+  font-size: 11px;
+}
+
+.nimi-empty-hint {
+  font-size: 12px;
+  color: #93a1bb;
+  margin: 2px 0;
+}
+
+.nimi-import-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(44, 230, 216, 0.45);
+  background: rgba(44, 230, 216, 0.1);
+}
+
+.nimi-import-prompt.is-hidden {
+  display: none;
+}
+
+.nimi-shortcut-hint {
+  font-size: 11px;
+  color: #8e9cb5;
+}

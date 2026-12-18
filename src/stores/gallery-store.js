@@ -2,86 +2,68 @@ import Gallery from './gallery.js'
 let sketches
 
 export default function galleryStore(state, emitter) {
-    emitter.on('DOMContentLoaded', function () {
-   
-        sketches = new Gallery((code, sketchFromURL) => {
-          emitter.emit('load and eval code', code, false)
-          if(sketchFromURL) {
-            emitter.emit('ui: hide info')
-          } else {
-            emitter.emit('ui: show info')
-          }
-          emitter.emit('render')
-          // @todo create gallery store
-        //  console.warn('gallery callback not let implemented')
-        }, state, emitter)
-    
-        state.gallery = sketches
-      })
+  emitter.on('DOMContentLoaded', function () {
+    sketches = new Gallery(
+      (code) => {
+        emitter.emit('load and eval code', code, false)
+        // Instant guest-preview cold open: start directly on the live WebGL canvas + editor.
+        // Users can open the Hydra Info modal anytime via the '?' toolbar icon.
+        emitter.emit('ui: hide info')
+        emitter.emit('render')
+      },
+      state,
+      emitter
+    )
 
-      // redundant with below
-      // emitter.on('gallery:saveToURL', function () {
-      //   let editor = state.editor.editor
-      //   const editorText = editor.getValue()
-      //   sketches.saveLocally(editorText)
-      // }) 
-      
-      // save to url
-      emitter.on('gallery: save to URL', function (code) {
-        // let editor = state.editor.editor
-        // const editorText = editor.getValue()
-        sketches.saveLocally(code)
-      }) 
+    state.gallery = sketches
+  })
 
-      emitter.on('gallery: clear', () => {
-        sketches.clear()
-      })
+  emitter.on('gallery: save to URL', function (code) {
+    if (sketches) sketches.saveLocally(code)
+  })
 
-      emitter.on('gallery:shareSketch', function () {
-        let editor = state.editor.editor
-        const editorText = editor.getValue()
-        emitter.emit('repl: eval', editorText, (code, error) => {
-            if (!error) {
-                showConfirmation((name) => {
-                  sketches.shareSketch(editorText, state.hydra.hydra, name)
-                }, () => { })
-              } else {
-                console.warn(error)
-              }
-        })
-        // repl.eval(editor.getValue(), (code, error) => {
-        //   //  console.log('evaluated', code, error)
-         
-        // })
-      })
+  emitter.on('gallery: clear', () => {
+    if (sketches) sketches.clear()
+  })
 
-      emitter.on('gallery:showExample', () => {
-        const editor = state.editor.editor
-        emitter.emit('clear all')
-        sketches.setRandomSketch()
-        emitter.emit('repl: eval', sketches.code)
-        editor.setValue(sketches.code)
-       // repl.eval(editor.getValue())
-      })
+  emitter.on('gallery:shareSketch', function () {
+    if (!state.serverURL) return
+    const editor = state.editor.editor
+    const editorText = editor.getValue()
+    emitter.emit('repl: eval', editorText, (code, error) => {
+      if (!error) {
+        showConfirmation(
+          (name) => {
+            sketches.shareSketch(editorText, state.hydra.hydra, name)
+          },
+          () => {}
+        )
+      }
+    })
+  })
+
+  emitter.on('gallery:showExample', () => {
+    const editor = state.editor.editor
+    emitter.emit('clear all')
+    sketches.setRandomSketch()
+    emitter.emit('repl: eval', sketches.code)
+    editor.setValue(sketches.code)
+  })
 }
 
 function showConfirmation(successCallback, terminateCallback) {
-  var c = prompt(`
-
+  const c = prompt(
+    `
 HYDRA SKETCH GALLERY
 ///////////////////////////////////////
 
-🎨 Add your sketch to the gallery of hydra sketches at https://botsin.space/@hydra. 
+Add your sketch to the gallery of hydra sketches at https://botsin.space/@hydra.
 
-✍️ Type your name, mastodon handle, or a short description below, and then press 'OK' to share.
+Type your name, mastodon handle, or a short description below, and then press 'OK' to share.
+`,
+    ''
+  )
 
-‼️ Make sure you are ready to share - there is no undo button!
-
-💖 Thank you for sharing! You are also warmly invited to join the the live coding server on the fediverse at https://social.toplap.org/.
-` 
-, '')
-
-  //  console.log('confirm value', c)
   if (c !== null) {
     successCallback(c)
   } else {

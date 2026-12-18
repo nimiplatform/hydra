@@ -1,41 +1,48 @@
-//'use babel'
-
-// const p5lib = require('p5')
-
-export default class P5 extends p5{
-  constructor ({
-    width = window.innerWidth,
-    height = window.innerHeight,
-    mode = 'P2D'
-  } = {}) {
-    //console.log('createing canvas', width, height, window.innerWidth, window.innerHeight)
-    super(( p ) => {
-      p.setup = () => { p.createCanvas(width, height, p[mode]) }
-  //    p.setup = () => { p.createCanvas() }
-      p.draw = () => { }
-    }, 'hydra-ui')
-    this.width = width
-    this.height = height
-    this.mode = mode
-    this.canvas.style.position = "absolute"
-    this.canvas.style.top = "0px"
-    this.canvas.style.left = "0px"
-    this.canvas.style.zIndex = -1
-    // console.log('p5', this)
-  //  return this.p5
+function getP5Base() {
+  if (typeof globalThis !== 'undefined' && typeof globalThis.p5 === 'function') {
+    return globalThis.p5
   }
-
-  show() {
-    this.canvas.style.visibility = "visible"
-  }
-
-  hide() {
-    this.canvas.style.visibility = "hidden"
-  }
-
-  // p5 clear function not covering canvas
-  clear() {
-    this.drawingContext.clearRect(0, 0, this.canvas.width, this.canvas.height)
+  return class MissingP5 {
+    constructor() {
+      throw new Error('p5.js is not loaded in this environment.')
+    }
   }
 }
 
+export default class P5 {
+  constructor({
+    width = window.innerWidth,
+    height = window.innerHeight,
+    mode = 'P2D',
+  } = {}) {
+    const BaseP5 = getP5Base()
+    const instance = new BaseP5((p) => {
+      p.setup = () => {
+        p.createCanvas(width, height, p[mode])
+      }
+      p.draw = () => {}
+    }, 'hydra-ui')
+
+    instance.width = width
+    instance.height = height
+    instance.mode = mode
+    if (instance.canvas) {
+      instance.canvas.style.position = 'absolute'
+      instance.canvas.style.top = '0px'
+      instance.canvas.style.left = '0px'
+      instance.canvas.style.zIndex = -1
+    }
+    instance.show = () => {
+      if (instance.canvas) instance.canvas.style.visibility = 'visible'
+    }
+    instance.hide = () => {
+      if (instance.canvas) instance.canvas.style.visibility = 'hidden'
+    }
+    instance.clear = () => {
+      if (instance.drawingContext && instance.canvas) {
+        instance.drawingContext.clearRect(0, 0, instance.canvas.width, instance.canvas.height)
+      }
+    }
+    return instance
+  }
+}

@@ -1,0 +1,53 @@
+schema_version: 2
+app_id: io.github.nimiplatform.hydra
+profile: standalone
+manifest_role: submitted-input
+carriers:
+  - managed-web
+  - web
+locales:
+  en:
+    display_name: Hydra Video Synth
+    summary: Live-coding WebGL modular video synthesizer with CodeMirror editor, audio/camera inputs, Nimi AI Visual Patch Director, and Nimi PC Patch Library.
+  zh:
+    display_name: Hydra 视频合成器
+    summary: 实时编程 WebGL 模块化视频合成器，内置 CodeMirror 编辑器、音频与摄像头输入、Nimi AI 视觉补丁导演与 Nimi PC 补丁库。
+surface_tone: dark
+access_mode: guest-preview
+public_slug: hydra
+routing_mode: spa
+app_access:
+  - runtime.consume
+ai_slots:
+  - slot_id: synth
+    capability_contract: text.generate
+    label: AI Visual Patch Director
+    description: Translates natural-language visual vibes and music moods into live-runnable Hydra JS shader chains, remixes active patches, and explains Hydra transforms line-by-line.
+    required: true
+remote_access:
+  mode: direct
+storage_policy:
+  kind: nimi-mediated-default
+build:
+  output_dir: dist/renderer
+  build_command: pnpm run build
+  test_command: pnpm run test:app
+  targets:
+    desktop-universal:
+      payload_path: dist/renderer
+      runtime_entry: payload/index.html
+      build_command: pnpm run build
+    web:
+      payload_path: dist-web
+      runtime_entry: payload/index.html
+      build_command: pnpm run build:web
+local_development:
+  electron:
+    renderer_origin: http://127.0.0.1:4410
+  web:
+    command: pnpm run dev:web
+    local_port: 4410
+metadata:
+  icon: assets/icon.png
+  homepage_url: https://github.com/nimiplatform/hydra
+  support_url: https://github.com/nimiplatform/hydra/issues

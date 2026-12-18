@@ -1,5 +1,4 @@
 import repl from './repl-v2.js'
-// console.log('ENVIRONMENT IS', process.env.NODE_ENV)
 
 export default function store(state, emitter) {
   state.showInfo = false
@@ -7,6 +6,8 @@ export default function store(state, emitter) {
   state.showExtensions = false
   state.errorMessage = ''
   state.isError = false
+  state.nimiDrawerOpen = false
+  state.nimiDrawerTab = 'ai'
 
   // if backend gallery endpoint supplied, then enable gallery functionality
   const SERVER_URL = import.meta.env.VITE_SERVER_URL
@@ -21,40 +22,40 @@ export default function store(state, emitter) {
   emitter.on('load and eval code', (code, shouldUpdateURL = true) => {
     emitter.emit('editor: load code', code)
     emitter.emit('repl: eval', code)
-    if(shouldUpdateURL) emitter.emit('gallery: save to URL', code)
+    if (shouldUpdateURL) emitter.emit('gallery: save to URL', code)
   })
 
   emitter.on('repl: eval', (code = '', callback) => {
     repl.eval(code, (info) => {
       state.errorMessage = info.errorMessage
       state.isError = info.isError
-      if(callback) callback(info.codeString, info.isError)
+      if (callback) callback(info.codeString, info.isError)
       emitter.emit('render')
     })
-
   })
 
   emitter.on('screencap', () => {
-    screencap()
-    const editor = state.editor.editor
+    if (typeof screencap === 'function') screencap()
+    const editor = state.editor?.editor
+    if (!editor) return
     const text = editor.getValue()
-    const data = new Blob([text], { type: 'text/plain' });
+    const data = new Blob([text], { type: 'text/plain' })
     const a = document.createElement('a')
     a.style.display = 'none'
-    let d = new Date()
+    const d = new Date()
     a.download = `hydra-${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}-${d.getHours()}.${d.getMinutes()}.${d.getSeconds()}.js`
     a.href = URL.createObjectURL(data)
     a.click()
 
     setTimeout(() => {
-      window.URL.revokeObjectURL(a.href);
-    }, 300);
+      window.URL.revokeObjectURL(a.href)
+    }, 300)
   })
 
   function clearAll() {
     const editor = state.editor.editor
-    hush()
-    speed = 1
+    if (typeof hush === 'function') hush()
+    if (typeof window !== 'undefined') window.speed = 1
     emitter.emit('gallery: clear')
     editor.clear()
   }
@@ -63,22 +64,17 @@ export default function store(state, emitter) {
     clearAll()
   })
 
-
   emitter.on('ui: hide all', function () {
     state.showUI = !state.showUI
     emitter.emit('render')
   })
 
-  emitter.on('ui: toggle info', function (count) {
+  emitter.on('ui: toggle info', function () {
     if (state.showInfo) {
-      // state.showInfo = false
-      // state.showExtensions = false
       emitter.emit('ui: hide info')
     } else {
       emitter.emit('ui: show info')
     }
-    // state.showInfo = !state.showInfo
-    //emitter.emit('render')
   })
 
   emitter.on('ui: show info', () => {
@@ -92,12 +88,6 @@ export default function store(state, emitter) {
     emitter.emit('render')
   })
 
-  // emitter.on('hide info', function (count) {
-  //   state.showInfo = false
-  //   state.showExtensions = false
-  //   emitter.emit('render')
-  // })
-
   emitter.on('ui: show extensions', () => {
     state.showExtensions = true
     state.showInfo = true
@@ -110,10 +100,37 @@ export default function store(state, emitter) {
     emitter.emit('render')
   })
 
+  emitter.on('nimi: toggle drawer', (tab = 'ai') => {
+    if (state.nimiDrawerOpen && state.nimiDrawerTab === tab) {
+      state.nimiDrawerOpen = false
+    } else {
+      state.showInfo = false
+      state.showExtensions = false
+      state.nimiDrawerTab = tab
+      state.nimiDrawerOpen = true
+    }
+    emitter.emit('nimi: drawer-state', {
+      open: state.nimiDrawerOpen,
+      tab: state.nimiDrawerTab,
+    })
+    emitter.emit('render')
+  })
 
-
-  // emitter.on('mutate sketch', function () {
-
-  // })
+  emitter.on('nimi: set drawer', ({ open, tab } = {}) => {
+    if (typeof tab === 'string') {
+      state.nimiDrawerTab = tab
+    }
+    if (typeof open === 'boolean') {
+      state.nimiDrawerOpen = open
+      if (open) {
+        state.showInfo = false
+        state.showExtensions = false
+      }
+    }
+    emitter.emit('nimi: drawer-state', {
+      open: state.nimiDrawerOpen,
+      tab: state.nimiDrawerTab,
+    })
+    emitter.emit('render')
+  })
 }
-

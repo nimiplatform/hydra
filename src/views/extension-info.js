@@ -29,12 +29,12 @@ const detailedInfo = (ext, index, emit, t) => {
 const listInfo = (ext, index, emit) => html`<div onclick="${() => emit('extensions: select extension', index)}" class="extension-list-item"><span style="font-weight:900">${ext.name} - </span> <span style="text-overflow:ellipses;overflow:hidden"> ${ext.description} </span> <span style="float:right">${ext.author}</span></div>`
 
 export default (state, emit) => {
-  const { categories, selectedCategoryIndex } = state.extensions
+  const { categories, selectedCategoryIndex, loadError } = state.extensions
   const extensions = categories[selectedCategoryIndex].entries
   const { t } = state.translation
-//  ${i=== selectedExtension? detailedInfo(ext, i, emit) : listInfo(ext, i, emit)}
   const content = html`<div class="modal-content extensions">
 ${raw(t('extensions.about-extensions'))}
+${loadError ? html`<p style="margin-top: 16px; color: #ffcf70;">${t('extensions.offline-notice')}</p>` : ''}
 <div class="extension-list">
 ${extensions.map((ext, i) => detailedInfo(ext, i, emit, t))}
 </div>

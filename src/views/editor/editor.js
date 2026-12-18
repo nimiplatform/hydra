@@ -106,6 +106,19 @@ ${current}
     this.cm.setValue(updated)
   }
 
+  insertCode(code = '') {
+    const trimmed = String(code || '').trim()
+    if (!trimmed) return
+    const current = this.cm.getValue()
+    if (!current.trim()) {
+      this.cm.setValue(`${trimmed}\n`)
+      return
+    }
+    const separator = current.endsWith('\n\n') ? '' : current.endsWith('\n') ? '\n' : '\n\n'
+    const updated = `${current}${separator}${trimmed}\n`
+    this.cm.setValue(updated)
+  }
+
   // hide() {
   //   console.log('hiding')
   //   var l = document.getElementsByClassName('CodeMirror')[0]

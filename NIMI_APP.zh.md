@@ -1,0 +1,37 @@
+# Hydra 视频合成器
+
+Hydra 视频合成器是面向 Nimi Desktop 与托管 Web 适配的实时编程 WebGL 模块化视频合成器。你可以在全屏 GPU 画布上直接串联 `osc`、`noise`、`voronoi`、`shape`、`gradient`、摄像头与音频 FFT 响应输入，使用 Nimi AI 视觉补丁导演将自然语言氛围实时转化为可运行的 Hydra 代码，并在 Nimi PC 补丁库中管理命名视觉补丁。
+
+## 快速上手
+
+1. 打开 Hydra 视频合成器即可立即开始创作，访客预览无需登录。全屏 WebGL 画布会自动运行动态示例补丁，半透明 CodeMirror 编辑器直接浮于画布上方。
+2. 直接修改代码中的参数，按 `Ctrl+Shift+Enter`（或点击右上角运行按钮）即可实时求值全部代码；`Ctrl+Enter` 运行当前行，`Alt+Enter` 运行当前代码块。随时可使用随机示例、随机变异（骰子）和本地截图/代码导出（`Ctrl+Shift+S`）。
+3. 点击右上角工具栏中的 **AI Studio** 打开可折叠的 Nimi AI 视觉补丁工作室。输入画面氛围描述（例如“赛博朋克霓虹雨波纹轻柔脉动”），流式生成可运行的 Hydra JS 代码后，点击 **应用并实时运行**（或 **插入**）即可立即生效；也可对当前编辑器代码执行 **混音改写** 或 **逐行解析**。
+4. 点击右上角 **Patches** 打开补丁库，在本地访客草稿或已连接的 Nimi PC 补丁库中保存、加载与删除命名补丁。
+
+## 模型与配置
+
+所有 AI 路由与模型凭据均由 Nimi PC 上的 Nimi Center 统一管理，Hydra 不会向你索要第三方 API Key。
+
+- **AI 视觉补丁导演（`synth`，AI 功能必需）：** 根据自然语言氛围或音乐情绪流式生成可运行的 Hydra JS 着色器链，改写当前补丁，或逐行解释 Hydra 变换链路。
+
+## 数据与存储
+
+- **访客预览（连接 Nimi 之前）：** 全部 WebGL 实时合成、内置示例、音频/摄像头输入、本地 PNG/JS 导出以及本地访客草稿均完全在本地浏览器运行（`localStorage`），不会同步到 Nimi PC。
+- **Nimi PC 补丁库（连接 Nimi 后）：** 使用当前已连接 Nimi 账号下的 Runtime 托管存储（`scope.client.storage`，路径 `hydra/v1/patches.json`，超出 JSON 体积阈值时自动溢出至 Runtime `assets`）。仅在写入得到 Runtime 确认后才显示已保存到 Nimi PC。
+- **严格的访客数据隔离：** 本地访客草稿绝不会在未确认的情况下静默合并至已连接的 Nimi PC 账号。连接时若存在非空本地草稿，应用会显式询问是否导入至 Nimi PC 补丁库或保持分离。
+- **断开连接、撤销授权或登出：** 正在进行的 AI 流会立即中止，内存中的账号补丁列表会被立即清空，并清晰切回本地访客状态。
+
+## 已知限制
+
+- **需要 WebGL 支持：** 实时视频合成依赖宿主渲染器的 WebGL 能力。
+- **摄像头与麦克风权限：** 使用摄像头（`s0.initCam()`）或音频响应（`a.fft[0]`）需要宿主授予相应媒体权限。
+- **社区扩展列表需联网：** 从 GitHub 拉取的社区扩展目录需要联网访问；所有核心合成、内置示例、本地 P5.js 支持以及 Nimi AI/存储功能均不依赖外部 CDN。
+- **桌面端与 Web 端存储分区独立：** Nimi Desktop（`managed-web`）与托管 Web（`web`）使用各自的 Runtime 存储分区，可通过 `Ctrl+Shift+S` 导出 `.js` 文件手动迁移单个补丁。
+
+## 帮助与源码
+
+- Nimi 适配仓库：https://github.com/nimiplatform/hydra
+- 上游 Hydra 项目（AGPL-3.0）：https://github.com/hydra-synth/hydra
+- Hydra 文档与 API 参考：https://hydra.ojack.xyz/docs
+- 问题反馈与支持：https://github.com/nimiplatform/hydra/issues

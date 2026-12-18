@@ -12,6 +12,12 @@ html, body {
   line-height: 1.4;
 }
 
+#hydra-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
 .camera-inputs{
   color: black;
   background: white;

@@ -4,6 +4,11 @@
 <!-- ALL-CONTRIBUTORS-BADGE:END -->
 ![hydra](docs/assets/hydra-3-01.png)
 
+> **Nimi App Adaptation (`nimiplatform/hydra`, branch `nimi`)**
+> - **Upstream:** https://github.com/hydra-synth/hydra (baseline commit `523e0feaf3f49899b759ce0e7afabe0114ddfe2b`)
+> - **License:** GNU AGPL-3.0 (preserved intact in [`LICENSE`](./LICENSE))
+> - **Nimi Integration:** Adapted as `io.github.nimiplatform.hydra` (`managed-web` + `web`, `guest-preview`, `runtime.consume`, `nimi-mediated-default`) with offline-bundled `hydra-synth` & `p5.min.js`, `<nimi-shell>`, collapsible **Nimi AI Visual Patch Studio** (`synth` `text.generate` slot with `<nimi-model-pill slot-id="synth">` for natural-language generation, remixing, and line-by-line patch explanation), and explicit **Nimi PC Patch Library** (`scope.client.storage`) with strict guest-draft isolation and scope-revocation cleanup. See [`NIMI_APP.md`](./NIMI_APP.md) for user guidance.
+
 Set of tools for livecoding networked visuals. Inspired by analog modular synthesizers, these tools are an exploration into using streaming over the web for routing video sources and outputs in realtime.
 
 Hydra uses multiple framebuffers to allow dynamically mixing, compositing, and collaborating between connected browser-visual-streams. Coordinate and color transforms can be applied to each output via chained functions.

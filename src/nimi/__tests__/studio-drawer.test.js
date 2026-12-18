@@ -1,0 +1,207 @@
+import EventEmitter from 'nanobus'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  resetNimiOverrides,
+  setNimiShellOverrides,
+  setRequireRuntimeOverride,
+} from '../env.js'
+import { createPatchLibraryController } from '../patch-library.js'
+import { mountNimiStudioDrawer } from '../studio-drawer.js'
+
+describe('Nimi AI Visual Patch Studio Drawer', () => {
+  let container
+  let emitter
+  let state
+  let library
+  let mounted
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    container = document.createElement('div')
+    container.id = 'nimi-studio-root'
+    document.body.appendChild(container)
+
+    emitter = new EventEmitter()
+    state = {
+      nimiDrawerOpen: false,
+      nimiDrawerTab: 'ai',
+      translation: { selectedLanguage: 'en' },
+      editor: {
+        editor: {
+          getValue: vi.fn(() => 'osc(10, 0.1, 1.2).out()'),
+        },
+      },
+    }
+
+    const shell = new EventTarget()
+    shell.scope = null
+    shell.snapshot = null
+    setNimiShellOverrides({
+      getNimiShell: () => shell,
+      waitForNimiShell: async () => shell,
+    })
+
+    library = createPatchLibraryController()
+    mounted = mountNimiStudioDrawer({ container, state, emitter, library })
+  })
+
+  afterEach(() => {
+    mounted?.destroy()
+    library?.stop()
+    container?.remove()
+    resetNimiOverrides()
+  })
+
+  it('starts collapsed on cold open and mounts <nimi-model-pill slot-id="synth"> once', () => {
+    const drawer = container.querySelector('[data-nimi-studio-drawer="true"]')
+    expect(drawer).not.toBeNull()
+    expect(drawer.classList.contains('is-closed')).toBe(true)
+
+    const pills = container.querySelectorAll('nimi-model-pill[slot-id="synth"]')
+    expect(pills.length).toBe(1)
+
+    // Opening the drawer shows it cleanly without duplicating the model pill
+    emitter.emit('nimi: drawer-state', { open: true, tab: 'ai' })
+    expect(drawer.classList.contains('is-closed')).toBe(false)
+    expect(container.querySelectorAll('nimi-model-pill[slot-id="synth"]').length).toBe(1)
+  })
+
+  it('isolates keyboard shortcuts (including Ctrl+Shift+Enter) inside the AI drawer from Hydra', () => {
+    emitter.emit('nimi: drawer-state', { open: true, tab: 'ai' })
+    const promptInput = container.querySelector('#nimi-hydra-prompt')
+
+    const leakedToDocument = vi.fn()
+    document.addEventListener('keydown', leakedToDocument)
+
+    try {
+      const hydraShortcut = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        ctrlKey: true,
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      })
+      promptInput.dispatchEvent(hydraShortcut)
+      expect(leakedToDocument).not.toHaveBeenCalled()
+      expect(hydraShortcut.defaultPrevented).toBe(true)
+
+      const regularTyping = new KeyboardEvent('keydown', {
+        key: 'a',
+        bubbles: true,
+      })
+      promptInput.dispatchEvent(regularTyping)
+      expect(leakedToDocument).not.toHaveBeenCalled()
+    } finally {
+      document.removeEventListener('keydown', leakedToDocument)
+    }
+  })
+
+  it('generates a Hydra patch from natural language and triggers Apply & Run Live / Insert', async () => {
+    const stream = {
+      cancel: vi.fn(async () => {}),
+      async *[Symbol.asyncIterator]() {
+        yield { type: 'delta', text: '```js\nosc(24, 0.08, 1.4).kaleid(5).out()\n```' }
+        yield { type: 'completed' }
+      },
+    }
+    const scopeAbort = new AbortController()
+    setRequireRuntimeOverride(async () => ({
+      ok: true,
+      scope: {
+        viewKey: 'user-1',
+        signal: scopeAbort.signal,
+        client: { ai: { text: { streamTurn: async () => stream } } },
+      },
+    }))
+
+    emitter.emit('nimi: drawer-state', { open: true, tab: 'ai' })
+    const promptInput = container.querySelector('#nimi-hydra-prompt')
+    promptInput.value = 'cyberpunk neon rain ripples'
+
+    const appliedCodes = []
+    const insertedCodes = []
+    emitter.on('editor: apply and run code', (code) => appliedCodes.push(code))
+    emitter.on('editor: insert code', (code) => insertedCodes.push(code))
+
+    const runBtn = container.querySelector('[data-nimi-action="run-ai"]')
+    runBtn.click()
+
+    await vi.waitFor(() => {
+      const pre = container.querySelector('.nimi-code-preview')
+      expect(pre.textContent).toBe('osc(24, 0.08, 1.4).kaleid(5).out()')
+    })
+
+    container.querySelector('[data-nimi-action="apply-run-live"]').click()
+    expect(appliedCodes).toEqual(['osc(24, 0.08, 1.4).kaleid(5).out()'])
+
+    container.querySelector('[data-nimi-action="insert-code"]').click()
+    expect(insertedCodes).toEqual(['osc(24, 0.08, 1.4).kaleid(5).out()'])
+  })
+
+  it('imports bundled hydra-synth, codemirror-minified addons, and Mutator cleanly', async () => {
+    const [{ default: HydraSynth }, { default: CodeMirror }, { default: Mutator }] =
+      await Promise.all([
+        import('hydra-synth'),
+        import('codemirror-minified/lib/codemirror'),
+        import('../../views/editor/randomizer/Mutator.js'),
+      ])
+    await Promise.all([
+      import('codemirror-minified/mode/javascript/javascript'),
+      import('codemirror-minified/addon/comment/comment'),
+    ])
+    expect(typeof HydraSynth).toBe('function')
+    expect(typeof CodeMirror.fromTextArea).toBe('function')
+    expect(CodeMirror.modes.javascript).toBeDefined()
+    expect(typeof CodeMirror.commands.toggleComment).toBe('function')
+
+    const fakeEditor = {
+      value: 'osc(10, 0.1, 1).out()',
+      getValue() {
+        return this.value
+      },
+      setValue(v) {
+        this.value = v
+      },
+    }
+    const mutator = new Mutator(fakeEditor)
+    expect(Object.keys(mutator.transMap)).toContain('osc')
+    expect(Object.keys(mutator.transMap)).toContain('kaleid')
+  })
+
+  it('wires Hydra toolbar buttons for AI Studio and Patch Library without connection badge duplication', async () => {
+    const { default: toolbar } = await import('../../views/toolbar.js')
+    const { default: textElements } = await import('../../stores/text-elements.js')
+    const events = []
+    const el = toolbar(
+      {
+        showInfo: false,
+        showExtensions: false,
+        serverURL: null,
+        nimiDrawerOpen: false,
+        nimiDrawerTab: 'ai',
+        translation: {
+          selectedLanguage: 'en',
+          t: (key) => {
+            const parts = key.split('.')
+            let cur = textElements.en.translation
+            for (const p of parts) cur = cur?.[p]
+            return cur ?? key
+          },
+        },
+      },
+      (name, payload) => events.push([name, payload])
+    )
+    const aiBtn = el.querySelector('#nimi-ai-studio-toggle')
+    const libBtn = el.querySelector('#nimi-patch-library-toggle')
+    expect(aiBtn).not.toBeNull()
+    expect(libBtn).not.toBeNull()
+    expect(el.textContent).not.toMatch(/connected|disconnected/i)
+
+    aiBtn.click()
+    libBtn.click()
+    expect(events).toEqual([
+      ['nimi: toggle drawer', 'ai'],
+      ['nimi: toggle drawer', 'library'],
+    ])
+  })
+})
