@@ -1,6 +1,8 @@
 import EventEmitter from 'nanobus'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  isSynthSlotReady,
+  NIMI_CONNECTION_REQUIRED_REASON_CODE,
   resetNimiOverrides,
   setNimiShellOverrides,
   setRequireRuntimeOverride,
@@ -52,7 +54,7 @@ describe('Nimi AI Visual Patch Studio Drawer', () => {
     resetNimiOverrides()
   })
 
-  it('starts collapsed on cold open and mounts <nimi-model-pill slot-id="synth"> once', () => {
+  it('starts collapsed on cold open with zero intrusive Nimi status text or forced import banners, and mounts <nimi-model-pill slot-id="synth"> once', () => {
     const drawer = container.querySelector('[data-nimi-studio-drawer="true"]')
     expect(drawer).not.toBeNull()
     expect(drawer.classList.contains('is-closed')).toBe(true)
@@ -64,6 +66,78 @@ describe('Nimi AI Visual Patch Studio Drawer', () => {
     emitter.emit('nimi: drawer-state', { open: true, tab: 'ai' })
     expect(drawer.classList.contains('is-closed')).toBe(false)
     expect(container.querySelectorAll('nimi-model-pill[slot-id="synth"]').length).toBe(1)
+
+    // Switch to library tab and verify zero intrusive status text or guest-import nag banners
+    emitter.emit('nimi: drawer-state', { open: true, tab: 'library' })
+    expect(container.querySelector('.nimi-import-prompt')).toBeNull()
+    expect(drawer.textContent).not.toMatch(/guest preview|not connected to nimi|connected to nimi/i)
+    expect(container.querySelector('[data-nimi-action="refresh-pc-library"]').textContent).toBe('Refresh')
+    expect(container.querySelector('[data-nimi-action="save-pc-patch"]').textContent).toBe('Save to Nimi PC')
+  })
+
+  it('returns quietly with zero redundant banners on requireNimiRuntime connection-required for AI and PC storage actions', async () => {
+    const requireMock = vi.fn(async () => ({
+      ok: false,
+      reason: 'disconnected',
+      reasonCode: NIMI_CONNECTION_REQUIRED_REASON_CODE,
+      prompted: true,
+    }))
+    setRequireRuntimeOverride(requireMock)
+
+    // AI action
+    emitter.emit('nimi: drawer-state', { open: true, tab: 'ai' })
+    const promptInput = container.querySelector('#nimi-hydra-prompt')
+    promptInput.value = 'liquid neon waves'
+    const runBtn = container.querySelector('[data-nimi-action="run-ai"]')
+    runBtn.click()
+
+    await vi.waitFor(() => {
+      expect(requireMock).toHaveBeenCalledWith(expect.objectContaining({ action: 'ai', slotId: 'synth' }))
+      expect(runBtn.disabled).toBe(false)
+      expect(runBtn.textContent).toBe('Generate Patch')
+    })
+    const aiBanner = container.querySelector('[data-nimi-panel="ai"] .nimi-status-banner')
+    expect(aiBanner.classList.contains('is-hidden')).toBe(true)
+    expect(aiBanner.textContent).toBe('')
+
+    // Nimi PC storage actions (Save to Nimi PC & Refresh)
+    emitter.emit('nimi: drawer-state', { open: true, tab: 'library' })
+    container.querySelector('[data-nimi-action="save-pc-patch"]').click()
+    await vi.waitFor(() => {
+      expect(requireMock).toHaveBeenCalledWith(expect.objectContaining({ action: 'storage' }))
+    })
+    await Promise.resolve()
+    const libBanner = container.querySelector('[data-nimi-panel="library"] .nimi-status-banner')
+    expect(libBanner.classList.contains('is-hidden')).toBe(true)
+    expect(libBanner.textContent).toBe('')
+
+    container.querySelector('[data-nimi-action="refresh-pc-library"]').click()
+    await vi.waitFor(() => {
+      expect(requireMock).toHaveBeenCalledTimes(3)
+    })
+    await Promise.resolve()
+    expect(libBanner.classList.contains('is-hidden')).toBe(true)
+    expect(libBanner.textContent).toBe('')
+
+    // Local patch card explicit "Save to Nimi PC" also returns quietly on connection-required
+    library.saveGuestPatch({ name: 'Local Wave', code: 'osc(6).out()' })
+    const saveLocalToPcBtn = container.querySelector('[data-nimi-action="save-local-to-pc"]')
+    expect(saveLocalToPcBtn).not.toBeNull()
+    saveLocalToPcBtn.click()
+    await vi.waitFor(() => {
+      expect(requireMock).toHaveBeenCalledTimes(4)
+    })
+    await Promise.resolve()
+    expect(libBanner.classList.contains('is-hidden')).toBe(true)
+    expect(libBanner.textContent).toBe('')
+  })
+
+  it('checks synth slot readiness through official isNimiSlotReady helper', () => {
+    expect(isSynthSlotReady(null)).toBe(false)
+    expect(isSynthSlotReady({ getSlotState: () => null })).toBe(false)
+    expect(isSynthSlotReady({ getSlotState: () => ({ slotId: 'synth', posture: 'unconfigured', ready: false }) })).toBe(false)
+    expect(isSynthSlotReady({ getSlotState: () => ({ slotId: 'synth', posture: 'local-configured', ready: true }) })).toBe(true)
+    expect(isSynthSlotReady({ getSlotState: () => ({ slotId: 'synth', posture: 'cloud-configured' }) })).toBe(true)
   })
 
   it('isolates keyboard shortcuts (including Ctrl+Shift+Enter) inside the AI drawer from Hydra', () => {

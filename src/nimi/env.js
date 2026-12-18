@@ -1,6 +1,7 @@
 import {
   getNimiShell,
   isNimiConnectionRequiredResult,
+  isNimiSlotReady,
   NIMI_CONNECTION_REQUIRED_REASON_CODE,
   requireNimiRuntime,
   waitForNimiShell,
@@ -8,7 +9,7 @@ import {
 
 export const SYNTH_SLOT_ID = 'synth'
 
-export { isNimiConnectionRequiredResult, NIMI_CONNECTION_REQUIRED_REASON_CODE }
+export { isNimiConnectionRequiredResult, isNimiSlotReady, NIMI_CONNECTION_REQUIRED_REASON_CODE }
 
 let customRequireRuntime = null
 let customWaitForShell = null
@@ -48,27 +49,15 @@ export function isBlockedNimiResult(result) {
   return Boolean(result && !result.ok && isNimiConnectionRequiredResult(result))
 }
 
+export function isSynthSlotReady(shell = getActiveNimiShell()) {
+  if (!shell || typeof shell.getSlotState !== 'function') return false
+  return isNimiSlotReady(shell.getSlotState(SYNTH_SLOT_ID))
+}
+
 export function isZhLocale(state) {
   const selected =
     state?.translation?.selectedLanguage ||
     (typeof navigator !== 'undefined' ? navigator.language : 'en') ||
     'en'
   return String(selected).toLowerCase().startsWith('zh')
-}
-
-export function formatConnectionRequiredMessage(reason, { feature, slotId, zh } = {}) {
-  if (reason === 'slot-unconfigured' || reason === 'slot-blocked') {
-    const slot = slotId || SYNTH_SLOT_ID
-    return zh
-      ? `请先在 Nimi Center 中为「${slot}」槽位选择可用模型后再运行${feature ? `「${feature}」` : ''}。`
-      : `Select an available model for the "${slot}" slot in Nimi Center before running ${feature || 'this AI action'}.`
-  }
-  if (reason === 'revoked') {
-    return zh
-      ? 'Nimi PC 授权已撤销或暂停，请重新连接 Nimi PC 后继续。'
-      : 'Your Nimi PC authorization was revoked or paused. Reconnect your Nimi PC to continue.'
-  }
-  return zh
-    ? `使用${feature ? `「${feature}」` : '该功能'}需要先连接你的 Nimi PC。`
-    : `Connect your Nimi PC in Nimi Center to use ${feature || 'this feature'}.`
 }

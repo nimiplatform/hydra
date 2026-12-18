@@ -146,7 +146,7 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     library.stop()
   })
 
-  it('isolates guest drafts on connect and prompts explicitly before importing into Nimi PC', async () => {
+  it('isolates local patches on connect with zero forced import prompt and allows explicit Save to Nimi PC', async () => {
     const storage = createMemoryStorage()
     const abortController = new AbortController()
     const scope = {
@@ -164,19 +164,25 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     const library = createPatchLibraryController()
     library.start()
 
-    // Save guest draft while disconnected
-    library.saveGuestPatch({
+    // Save local patch while disconnected
+    const localSaved = library.saveGuestPatch({
       name: 'Local Rain',
       code: 'noise(5, 0.2).out()',
     })
+    expect(localSaved.status).toBe('saved')
 
-    // Connect Alice's scope — guest draft must NOT be merged silently into storage!
+    // Connect Alice's scope — local patches must NOT be silently merged and no forced import modal/banner state is raised
     shell.scope = scope
     shell.snapshot = {
       identity: { status: 'signed-in', user: { displayName: 'Alice' } },
       runtime: { status: 'connected', scope },
     }
-    shell.dispatch('nimi:scope-change', { scope, viewKey: 'acct-alice' })
+    shell.dispatch('nimi:scope-change', {
+      scope,
+      viewKey: 'acct-alice',
+      retained: false,
+      reason: 'connected',
+    })
 
     await vi.waitFor(() => {
       expect(library.getSnapshot().syncState).toBe('confirmed')
@@ -184,24 +190,172 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
 
     expect(storage.writeJson).not.toHaveBeenCalled()
     expect(library.getSnapshot().pcPatches).toHaveLength(0)
-    expect(library.getSnapshot().pendingGuestImport).toEqual({
-      viewKey: 'acct-alice',
-      guestCount: 1,
-    })
+    expect(library.getSnapshot().guestPatches).toHaveLength(1)
+    expect('pendingGuestImport' in library.getSnapshot()).toBe(false)
 
-    // User explicitly confirms import
-    const imported = await library.importGuestPatchesToPc()
-    expect(imported.status).toBe('imported')
-    expect(imported.importedCount).toBe(1)
+    // User explicitly saves a chosen patch to Nimi PC
+    const savedToPc = await library.savePcPatch({
+      name: localSaved.patch.name,
+      code: localSaved.patch.code,
+    })
+    expect(savedToPc.status).toBe('saved')
     expect(storage.writeJson).toHaveBeenCalledWith(
       PATCH_LIBRARY_JSON_PATH,
       expect.objectContaining({ format: 'hydra.nimi-patches/v1' })
     )
     expect(library.getSnapshot().pcPatches).toHaveLength(1)
     expect(library.getSnapshot().pcPatches[0].name).toBe('Local Rain')
-    expect(library.getSnapshot().pendingGuestImport).toBeNull()
 
     library.stop()
+  })
+
+  it('preserves user state and cached PC patches on transient disconnect while aborting in-flight AI streams, and clears PC cache only on explicit sign-out', async () => {
+    const storage = createMemoryStorage()
+    const scopeAbort = new AbortController()
+    let aiCancelled = false
+
+    const hangingStream = {
+      cancel: vi.fn(async () => {
+        aiCancelled = true
+      }),
+      async *[Symbol.asyncIterator]() {
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        if (!aiCancelled) yield { type: 'completed' }
+      },
+    }
+
+    const scope = {
+      viewKey: 'acct-carol',
+      signal: scopeAbort.signal,
+      client: {
+        storage,
+        ai: { text: { streamTurn: async () => hangingStream } },
+      },
+    }
+
+    const shell = createMockShell({
+      scope,
+      snapshot: {
+        identity: { status: 'signed-in', user: { displayName: 'Carol' } },
+        runtime: { status: 'connected', scope },
+        webView: { viewKey: 'acct-carol', scope },
+      },
+    })
+    setNimiShellOverrides({
+      getNimiShell: () => shell,
+      waitForNimiShell: async () => shell,
+    })
+    setRequireRuntimeOverride(async () => ({ ok: true, scope }))
+
+    const library = createPatchLibraryController()
+    library.start()
+
+    await vi.waitFor(() => {
+      expect(library.getSnapshot().connected).toBe(true)
+    })
+
+    library.saveGuestPatch({
+      name: 'Local Warmup',
+      code: 'osc(8, 0.2, 0.5).out()',
+    })
+    const savedPc = await library.savePcPatch({
+      name: 'Carol Live Set',
+      code: 'voronoi(6, 0.2).kaleid(4).out()',
+    })
+    expect(savedPc.status).toBe('saved')
+
+    // Start an in-flight AI stream
+    const aiPromise = streamGenerateHydraPatch({ vibe: 'amber aurora' })
+    await vi.waitFor(() => {
+      expect(getActiveSynthStreamCount()).toBe(1)
+    })
+
+    // Transient disconnect: retained=true, reason='transient-disconnect'
+    shell.scope = null
+    shell.snapshot = {
+      identity: { status: 'signed-in', user: { displayName: 'Carol' } },
+      runtime: { status: 'recovering' },
+      pendingRevocation: false,
+      webView: { viewKey: 'acct-carol', scope: null },
+    }
+    shell.dispatch('nimi:disconnected', { manual: false, retained: true })
+    shell.dispatch('nimi:scope-change', {
+      scope: null,
+      viewKey: 'acct-carol',
+      retained: true,
+      reason: 'transient-disconnect',
+    })
+    shell.dispatch('nimi:state-change', { snapshot: shell.snapshot })
+
+    // In-flight AI stream MUST abort immediately
+    const aiRes = await aiPromise
+    expect(aiRes.status).toBe('cancelled')
+    expect(aiCancelled).toBe(true)
+    expect(getActiveSynthStreamCount()).toBe(0)
+
+    // Retained user state, local patches, and cached PC patches MUST NOT be wiped
+    const transientSnap = library.getSnapshot()
+    expect(transientSnap.connected).toBe(false)
+    expect(transientSnap.syncState).toBe('retained')
+    expect(transientSnap.pcPatches).toHaveLength(1)
+    expect(transientSnap.pcPatches[0].name).toBe('Carol Live Set')
+    expect(transientSnap.guestPatches).toHaveLength(1)
+    expect(window.localStorage.getItem(GUEST_PATCHES_STORAGE_KEY)).toContain('Local Warmup')
+
+    // Now explicit sign-out: retained=false, reason='signed-out'
+    shell.snapshot = {
+      identity: { status: 'signed-out' },
+      runtime: { status: 'disconnected' },
+      pendingRevocation: false,
+      webView: null,
+    }
+    shell.dispatch('nimi:scope-change', {
+      scope: null,
+      viewKey: null,
+      retained: false,
+      reason: 'signed-out',
+    })
+    shell.dispatch('nimi:state-change', { snapshot: shell.snapshot })
+
+    // Private Nimi PC cache is cleared; local browser patches remain untouched
+    const signedOutSnap = library.getSnapshot()
+    expect(signedOutSnap.connected).toBe(false)
+    expect(signedOutSnap.syncState).toBe('guest-local')
+    expect(signedOutSnap.pcPatches).toEqual([])
+    expect(signedOutSnap.accountLabel).toBeNull()
+    expect(signedOutSnap.viewKey).toBeNull()
+    expect(signedOutSnap.guestPatches).toHaveLength(1)
+    expect(window.localStorage.getItem(GUEST_PATCHES_STORAGE_KEY)).toContain('Local Warmup')
+
+    library.stop()
+  })
+
+  it('handles carrier-neutral storage not-found errors via isNimiStorageNotFoundError and rethrows real errors', async () => {
+    const cases = [
+      Object.assign(new Error('missing entry'), { reasonCode: 'APP_STORAGE_ENTRY_NOT_FOUND' }),
+      Object.assign(new Error('bridge not found'), { code: 'not-found' }),
+      Object.assign(new Error('grpc not found'), { grpcCode: 5 }),
+    ]
+
+    for (const err of cases) {
+      const storage = {
+        readJson: vi.fn(async () => {
+          throw err
+        }),
+      }
+      const res = await readRemotePatchLibrary(storage)
+      expect(res).toEqual({ patches: [], updatedAt: null, revision: 0 })
+    }
+
+    const permissionError = Object.assign(new Error('access denied'), {
+      reasonCode: 'APP_STORAGE_PERMISSION_DENIED',
+    })
+    const failingStorage = {
+      readJson: vi.fn(async () => {
+        throw permissionError
+      }),
+    }
+    await expect(readRemotePatchLibrary(failingStorage)).rejects.toThrow('access denied')
   })
 
   it('clears authenticated PC patches and aborts in-flight AI streams on nimi:revoked / scope-change(null)', async () => {

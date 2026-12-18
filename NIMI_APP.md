@@ -17,10 +17,10 @@ AI routing and model credentials are managed through Nimi Center on your Nimi PC
 
 ## Data handling and storage
 
-- **Guest Preview (before connecting Nimi):** All live WebGL synthesis, built-in presets, webcam/audio-reactive inputs, PNG/JS capture, and Local Guest Drafts work locally in your browser (`localStorage`) without signing in. Local Guest Drafts are clearly marked as browser-only and are not synced to your Nimi PC.
+- **Local Patches (before connecting Nimi):** All live WebGL synthesis, built-in presets, webcam/audio-reactive inputs, PNG/JS capture, and Local Patches work locally in your browser (`localStorage`) without signing in.
 - **Nimi PC Patch Library (when connected):** Uses Nimi Runtime managed storage (`scope.client.storage`) under your connected Nimi account (`hydra/v1/patches.json`, spilling over to Runtime `assets` automatically if a library grows beyond the JSON size limit). Hydra only reports a patch as saved to Nimi PC after Runtime confirms the write.
-- **Strict guest isolation:** Local Guest Drafts are never silently merged into a connected Nimi PC account. When you connect with existing local drafts, Hydra prompts you explicitly to import them into your Nimi PC library or keep them separate.
-- **Disconnect, revocation, or sign-out:** Any in-flight AI stream is cancelled immediately, authenticated Nimi PC patch lists are cleared from memory, and the library returns cleanly to Guest Local mode.
+- **Explicit local-to-PC saving:** Local browser patches are never silently merged into a connected Nimi PC account and no automatic import popup appears on sign-in. You decide explicitly when to save any active or local patch to your Nimi PC library.
+- **Disconnect, revocation, or sign-out:** Any in-flight AI stream is cancelled immediately. Transient disconnects preserve your active shader code, WebGL canvas, and local patches; explicit sign-out or revocation clears the in-memory Nimi PC patch library cache.
 
 ## Known limitations
 

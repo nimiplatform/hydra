@@ -1,5 +1,5 @@
 import './nimi-studio.css'
-import { formatConnectionRequiredMessage, isZhLocale, SYNTH_SLOT_ID } from './env.js'
+import { isZhLocale, SYNTH_SLOT_ID } from './env.js'
 import { patchLibrary } from './patch-library.js'
 import {
   abortAllSynthStreams,
@@ -336,23 +336,6 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
   libStatusBanner.className = 'nimi-status-banner is-hidden'
   libStatusBanner.setAttribute('role', 'status')
 
-  // Guest import prompt (shown explicitly once when connected with non-empty guest drafts)
-  const importPrompt = document.createElement('div')
-  importPrompt.className = 'nimi-import-prompt is-hidden'
-  const importText = document.createElement('div')
-  importText.className = 'nimi-library-meta'
-  importText.style.color = '#d5fff9'
-  const importActions = document.createElement('div')
-  importActions.className = 'nimi-action-row'
-  const importConfirmBtn = document.createElement('button')
-  importConfirmBtn.type = 'button'
-  importConfirmBtn.className = 'nimi-btn nimi-btn-accent'
-  const importDismissBtn = document.createElement('button')
-  importDismissBtn.type = 'button'
-  importDismissBtn.className = 'nimi-btn'
-  importActions.append(importConfirmBtn, importDismissBtn)
-  importPrompt.append(importText, importActions)
-
   // Nimi PC Library section
   const pcSection = document.createElement('div')
   pcSection.className = 'nimi-library-section'
@@ -363,16 +346,17 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
   const pcActionBtn = document.createElement('button')
   pcActionBtn.type = 'button'
   pcActionBtn.className = 'nimi-btn'
+  pcActionBtn.dataset.nimiAction = 'refresh-pc-library'
   pcActionBtn.style.padding = '4px 9px'
   pcActionBtn.style.fontSize = '11px'
   pcHeader.append(pcTitle, pcActionBtn)
   const pcMeta = document.createElement('div')
-  pcMeta.className = 'nimi-library-meta'
+  pcMeta.className = 'nimi-library-meta is-hidden'
   const pcList = document.createElement('div')
   pcList.className = 'nimi-patch-list'
   pcSection.append(pcHeader, pcMeta, pcList)
 
-  // Guest Local Drafts section
+  // Local Patches section
   const guestSection = document.createElement('div')
   guestSection.className = 'nimi-library-section'
   const guestHeader = document.createElement('div')
@@ -386,7 +370,7 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
   guestList.className = 'nimi-patch-list'
   guestSection.append(guestHeader, guestMeta, guestList)
 
-  libraryPanel.append(saveForm, libStatusBanner, importPrompt, pcSection, guestSection)
+  libraryPanel.append(saveForm, libStatusBanner, pcSection, guestSection)
 
   body.append(aiPanel, libraryPanel)
   drawer.append(header, body)
@@ -452,17 +436,13 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
       const empty = document.createElement('p')
       empty.className = 'nimi-empty-hint'
       if (scopeKind === 'pc') {
-        empty.textContent = librarySnapshot.connected
-          ? zh
-            ? 'Nimi PC 补丁库暂无补丁。点击上方「保存到 Nimi PC」即可存储当前补丁。'
-            : 'No patches saved on your Nimi PC yet. Save your active Hydra code above.'
-          : zh
-            ? '连接 Nimi PC 后可查看、保存与跨会话管理你的托管补丁库。'
-            : 'Connect your Nimi PC to view and save patches in managed Nimi PC storage.'
+        empty.textContent = zh
+          ? 'Nimi PC 补丁库暂无补丁。点击上方「保存到 Nimi PC」即可存储当前补丁。'
+          : 'No patches saved on Nimi PC yet. Use "Save to Nimi PC" above to store the active patch.'
       } else {
         empty.textContent = zh
-          ? '暂无本地访客草稿。可在未登录时随时保存到浏览器本地。'
-          : 'No local guest drafts yet. Save quick drafts locally anytime without signing in.'
+          ? '暂无本地补丁。点击上方「保存到本地」即可快速保存。'
+          : 'No local patches yet. Click "Save Locally" above to store a patch in this browser.'
       }
       listEl.appendChild(empty)
       return
@@ -515,13 +495,7 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
         if (scopeKind === 'pc') {
           const res = await library.deletePcPatch(patch.id)
           if (res.status === 'connection-required') {
-            setLibraryStatus(
-              'info',
-              formatConnectionRequiredMessage(res.reason, {
-                feature: zh ? '删除 Nimi PC 补丁' : 'deleting Nimi PC patches',
-                zh,
-              })
-            )
+            setLibraryStatus('hidden', '')
           } else if (res.status === 'error') {
             setLibraryStatus('error', res.message)
           } else {
@@ -529,11 +503,36 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
           }
         } else {
           library.deleteGuestPatch(patch.id)
-          setLibraryStatus('info', zh ? `已删除本地草稿「${patch.name}」。` : `Deleted local draft "${patch.name}".`)
+          setLibraryStatus('info', zh ? `已删除本地补丁「${patch.name}」。` : `Deleted local patch "${patch.name}".`)
         }
       })
 
-      actions.append(runBtn, loadOnlyBtn, delBtn)
+      if (scopeKind === 'guest') {
+        const saveToPcBtn = document.createElement('button')
+        saveToPcBtn.type = 'button'
+        saveToPcBtn.className = 'nimi-btn'
+        saveToPcBtn.dataset.nimiAction = 'save-local-to-pc'
+        saveToPcBtn.textContent = zh ? '存到 Nimi PC' : 'Save to Nimi PC'
+        saveToPcBtn.addEventListener('click', async () => {
+          const res = await library.savePcPatch({
+            name: patch.name,
+            code: patch.code,
+          })
+          if (res.status === 'connection-required') {
+            setLibraryStatus('hidden', '')
+          } else if (res.status === 'saved') {
+            setLibraryStatus(
+              'info',
+              zh ? `已保存「${res.patch.name}」到 Nimi PC。` : `Saved "${res.patch.name}" to Nimi PC.`
+            )
+          } else {
+            setLibraryStatus('error', res.message || (zh ? '保存失败。' : 'Save failed.'))
+          }
+        })
+        actions.append(runBtn, loadOnlyBtn, saveToPcBtn, delBtn)
+      } else {
+        actions.append(runBtn, loadOnlyBtn, delBtn)
+      }
       card.append(top, snippet, actions)
       listEl.appendChild(card)
     }
@@ -554,7 +553,7 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
     libraryPanel.classList.toggle('is-hidden', activeTab !== 'library')
 
     // AI panel labels
-    modelLabel.textContent = zh ? '视觉补丁模型 (synth)' : 'Synth Model (synth)'
+    modelLabel.textContent = zh ? '模型' : 'Model'
     modeGenBtn.textContent = zh ? '生成补丁' : 'Generate'
     modeRemixBtn.textContent = zh ? '混音当前' : 'Remix Current'
     modeExplainBtn.textContent = zh ? '逐行解析' : 'Explain Patch'
@@ -646,61 +645,36 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
     savePcBtn.textContent =
       librarySnapshot.syncState === 'saving'
         ? zh
-          ? '写入 Nimi PC 中…'
-          : 'Saving to Nimi PC…'
+          ? '保存中…'
+          : 'Saving…'
         : zh
           ? '保存到 Nimi PC'
           : 'Save to Nimi PC'
     savePcBtn.disabled = librarySnapshot.syncState === 'saving'
-    saveGuestBtn.textContent = zh ? '存为本地访客草稿' : 'Save Guest Draft'
-
-    // Guest import banner
-    if (librarySnapshot.connected && librarySnapshot.pendingGuestImport) {
-      const count = librarySnapshot.pendingGuestImport.guestCount
-      importPrompt.classList.remove('is-hidden')
-      importText.textContent = zh
-        ? `检测到 ${count} 个本地访客草稿（与当前 Nimi PC 账号严格隔离）。是否将它们导入到你的 Nimi PC 补丁库？`
-        : `You have ${count} local guest draft(s), kept isolated from your Nimi PC account. Import them into your Nimi PC library?`
-      importConfirmBtn.textContent = zh ? '导入到 Nimi PC' : 'Import to Nimi PC'
-      importDismissBtn.textContent = zh ? '保持分离' : 'Keep Separate'
-    } else {
-      importPrompt.classList.add('is-hidden')
-    }
+    saveGuestBtn.textContent = zh ? '保存到本地' : 'Save Locally'
 
     // Nimi PC section header & meta
     pcTitle.textContent = zh
       ? `Nimi PC 补丁库 (${librarySnapshot.pcPatches.length})`
       : `Nimi PC Patch Library (${librarySnapshot.pcPatches.length})`
-    pcActionBtn.textContent = librarySnapshot.connected
-      ? zh
-        ? '刷新'
-        : 'Refresh'
-      : zh
-        ? '连接 Nimi PC'
-        : 'Connect Nimi PC'
+    pcActionBtn.textContent = zh ? '刷新' : 'Refresh'
 
-    if (librarySnapshot.connected) {
-      const acct = librarySnapshot.accountLabel ? `${librarySnapshot.accountLabel} · ` : ''
-      const synced = librarySnapshot.lastConfirmedAt
-        ? zh
-          ? `最近确认写入：${formatTimestamp(librarySnapshot.lastConfirmedAt)}`
-          : `Last confirmed write: ${formatTimestamp(librarySnapshot.lastConfirmedAt)}`
-        : zh
-          ? '已连接至 Nimi PC 托管存储'
-          : 'Connected to Nimi PC managed storage'
-      pcMeta.textContent = `${acct}${synced}`
-    } else {
+    if (librarySnapshot.lastConfirmedAt) {
+      pcMeta.classList.remove('is-hidden')
       pcMeta.textContent = zh
-        ? '当前处于访客预览模式（未连接 Nimi PC，补丁不会同步至电脑）。'
-        : 'Guest Preview mode — not connected to Nimi PC. Drafts stay browser-only until saved to Nimi PC.'
+        ? `最近保存：${formatTimestamp(librarySnapshot.lastConfirmedAt)}`
+        : `Last saved: ${formatTimestamp(librarySnapshot.lastConfirmedAt)}`
+    } else {
+      pcMeta.classList.add('is-hidden')
+      pcMeta.textContent = ''
     }
 
     guestTitle.textContent = zh
-      ? `本地访客草稿 (${librarySnapshot.guestPatches.length})`
-      : `Local Guest Drafts (${librarySnapshot.guestPatches.length})`
+      ? `本地补丁 (${librarySnapshot.guestPatches.length})`
+      : `Local Patches (${librarySnapshot.guestPatches.length})`
     guestMeta.textContent = zh
-      ? '仅存储在当前浏览器 localStorage 中，与 Nimi PC 账号完全隔离。'
-      : 'Stored only in browser localStorage — strictly isolated from Nimi PC storage.'
+      ? '保存在当前浏览器本地存储中。'
+      : 'Stored locally in this browser.'
 
     renderPatchList(pcList, librarySnapshot.pcPatches, 'pc')
     renderPatchList(guestList, librarySnapshot.guestPatches, 'guest')
@@ -771,15 +745,8 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
       }
 
       if (result.status === 'connection-required') {
-        // Nimi Center drawer already opened by <nimi-shell>; show a calm inline hint, not an error toast.
-        setAiStatus(
-          'info',
-          formatConnectionRequiredMessage(result.reason, {
-            feature: zh ? 'AI 视觉补丁导演' : 'AI Visual Patch Director',
-            slotId: SYNTH_SLOT_ID,
-            zh,
-          })
-        )
+        // Nimi Center drawer is opened by <nimi-shell>; return quietly with no redundant banner.
+        setAiStatus('hidden', '')
       } else if (result.status === 'cancelled') {
         setAiStatus('warn', zh ? '已取消本次 AI 生成。' : 'AI generation cancelled.')
       } else if (result.status === 'error') {
@@ -897,16 +864,14 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
     const zh = getZh()
     const code = getActiveEditorCode()
     const res = library.saveGuestPatch({
-      name: patchNameInput.value.trim() || (zh ? '本地访客补丁' : 'Guest Patch'),
+      name: patchNameInput.value.trim() || (zh ? '本地补丁' : 'Local Patch'),
       code,
     })
     if (res.status === 'saved') {
       patchNameInput.value = ''
       setLibraryStatus(
         'info',
-        zh
-          ? `已保存为本地访客草稿「${res.patch.name}」（仅保存在浏览器本地）。`
-          : `Saved local guest draft "${res.patch.name}" (browser only, not synced to Nimi PC).`
+        zh ? `已保存到本地：「${res.patch.name}」。` : `Saved "${res.patch.name}" locally.`
       )
     } else {
       setLibraryStatus('error', res.message)
@@ -924,16 +889,10 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
       patchNameInput.value = ''
       setLibraryStatus(
         'info',
-        zh ? `已确认保存「${res.patch.name}」到 Nimi PC。` : `Confirmed saved "${res.patch.name}" to Nimi PC.`
+        zh ? `已保存「${res.patch.name}」到 Nimi PC。` : `Saved "${res.patch.name}" to Nimi PC.`
       )
     } else if (res.status === 'connection-required') {
-      setLibraryStatus(
-        'info',
-        formatConnectionRequiredMessage(res.reason, {
-          feature: zh ? '保存到 Nimi PC 补丁库' : 'saving to Nimi PC Patch Library',
-          zh,
-        })
-      )
+      setLibraryStatus('hidden', '')
     } else {
       setLibraryStatus('error', res.message || (zh ? '保存失败。' : 'Save failed.'))
     }
@@ -945,50 +904,12 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
       feature: zh ? 'Nimi PC 补丁库' : 'Nimi PC Patch Library',
     })
     if (res.status === 'connection-required') {
-      setLibraryStatus(
-        'info',
-        formatConnectionRequiredMessage(res.reason, {
-          feature: zh ? 'Nimi PC 补丁库' : 'Nimi PC Patch Library',
-          zh,
-        })
-      )
+      setLibraryStatus('hidden', '')
     } else if (res.status === 'error') {
       setLibraryStatus('error', res.message)
     } else {
       setLibraryStatus('info', zh ? '已刷新 Nimi PC 补丁库。' : 'Refreshed Nimi PC Patch Library.')
     }
-  })
-
-  importConfirmBtn.addEventListener('click', async () => {
-    const zh = getZh()
-    const res = await library.importGuestPatchesToPc({ clearGuestAfterImport: false })
-    if (res.status === 'imported') {
-      setLibraryStatus(
-        'info',
-        zh
-          ? `已将 ${res.importedCount} 个访客草稿导入至 Nimi PC 补丁库。`
-          : `Imported ${res.importedCount} guest draft(s) into your Nimi PC library.`
-      )
-    } else if (res.status === 'connection-required') {
-      setLibraryStatus(
-        'info',
-        formatConnectionRequiredMessage(res.reason, {
-          feature: zh ? '导入访客草稿' : 'importing guest drafts',
-          zh,
-        })
-      )
-    } else if (res.status === 'error') {
-      setLibraryStatus('error', res.message)
-    }
-  })
-
-  importDismissBtn.addEventListener('click', () => {
-    const zh = getZh()
-    library.dismissGuestImport()
-    setLibraryStatus(
-      'info',
-      zh ? '已保持本地草稿与 Nimi PC 补丁库分离。' : 'Kept local guest drafts separate from your Nimi PC library.'
-    )
   })
 
   const detachKeyboardIsolation = attachDrawerKeyboardIsolation(drawer, {

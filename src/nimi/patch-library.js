@@ -1,3 +1,4 @@
+import { isNimiStorageNotFoundError } from '@nimiplatform/sdk/app'
 import {
   getActiveNimiShell,
   guardNimiRuntime,
@@ -12,27 +13,12 @@ export const PATCH_LIBRARY_ASSET_PATH = 'hydra/v1/patches-payload.json'
 export const INLINE_JSON_LIMIT_BYTES = 200 * 1024
 
 export const GUEST_PATCHES_STORAGE_KEY = 'hydra-nimi-guest-patches-v1'
-const GUEST_IMPORT_DISMISSED_PREFIX = 'hydra-nimi-import-dismissed-v1:'
 
 function createPatchId() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID()
   }
   return `patch-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`
-}
-
-function isNotFoundError(error) {
-  if (!error || typeof error !== 'object') return false
-  const combined =
-    `${String(error.code ?? '')} ${String(error.reasonCode ?? '')} ${String(error.message ?? '')}`.toLowerCase()
-  return (
-    error.status === 404 ||
-    combined.includes('not-found') ||
-    combined.includes('not_found') ||
-    combined.includes('not found') ||
-    combined.includes('enoent') ||
-    combined.includes('missing')
-  )
 }
 
 export async function computePrefixedSha256(bytes) {
@@ -106,24 +92,6 @@ export function writeGuestPatchesToLocalStorage(patches) {
   }
 }
 
-function isImportDismissedForViewKey(viewKey) {
-  if (!viewKey || typeof window === 'undefined' || !window.localStorage) return false
-  try {
-    return window.localStorage.getItem(`${GUEST_IMPORT_DISMISSED_PREFIX}${viewKey}`) === '1'
-  } catch {
-    return false
-  }
-}
-
-function markImportDismissedForViewKey(viewKey) {
-  if (!viewKey || typeof window === 'undefined' || !window.localStorage) return
-  try {
-    window.localStorage.setItem(`${GUEST_IMPORT_DISMISSED_PREFIX}${viewKey}`, '1')
-  } catch {
-    // Ignore storage failures.
-  }
-}
-
 async function readAssetText(assets, relativePath) {
   const readResult = await assets.read({ relativePath })
   const chunks = []
@@ -168,7 +136,7 @@ export async function readRemotePatchLibrary(storage) {
       revision: Number.isInteger(value.revision) ? value.revision : 1,
     }
   } catch (error) {
-    if (isNotFoundError(error)) {
+    if (isNimiStorageNotFoundError(error)) {
       return { patches: [], updatedAt: null, revision: 0 }
     }
     throw error
@@ -242,7 +210,7 @@ export function createPatchLibraryController() {
 
   let state = {
     connected: false,
-    syncState: 'guest-local', // 'guest-local' | 'hydrating' | 'confirmed' | 'saving' | 'error'
+    syncState: 'guest-local', // 'guest-local' | 'hydrating' | 'confirmed' | 'retained' | 'saving' | 'error'
     accountLabel: null,
     viewKey: null,
     revision: 0,
@@ -250,7 +218,6 @@ export function createPatchLibraryController() {
     lastError: null,
     guestPatches: readGuestPatchesFromLocalStorage(),
     pcPatches: [],
-    pendingGuestImport: null, // { viewKey, guestCount } | null
   }
 
   function emit() {
@@ -274,7 +241,18 @@ export function createPatchLibraryController() {
       ...state,
       guestPatches: [...state.guestPatches],
       pcPatches: [...state.pcPatches],
-      pendingGuestImport: state.pendingGuestImport ? { ...state.pendingGuestImport } : null,
+    }
+  }
+
+  function suspendLiveScope() {
+    hydrationEpoch += 1
+    abortAllSynthStreams()
+    activeScope = null
+    if (state.connected || state.syncState === 'hydrating' || state.syncState === 'saving') {
+      setState({
+        connected: false,
+        syncState: state.pcPatches.length > 0 || state.viewKey ? 'retained' : 'guest-local',
+      })
     }
   }
 
@@ -292,13 +270,12 @@ export function createPatchLibraryController() {
       lastConfirmedAt: null,
       lastError: reasonError,
       pcPatches: [],
-      pendingGuestImport: null,
     })
   }
 
   async function hydrateConnectedScope(scope, snapshot) {
     if (!scope || !scope.client?.storage) {
-      clearAuthenticatedState()
+      suspendLiveScope()
       return
     }
 
@@ -320,7 +297,6 @@ export function createPatchLibraryController() {
       viewKey,
       lastError: null,
       pcPatches: previousViewKey === viewKey ? state.pcPatches : [],
-      pendingGuestImport: null,
     })
 
     try {
@@ -330,8 +306,6 @@ export function createPatchLibraryController() {
       }
 
       const guestPatches = readGuestPatchesFromLocalStorage()
-      const shouldPromptImport =
-        guestPatches.length > 0 && !isImportDismissedForViewKey(viewKey)
 
       setState({
         connected: true,
@@ -343,9 +317,6 @@ export function createPatchLibraryController() {
         lastError: null,
         guestPatches,
         pcPatches: remote.patches,
-        pendingGuestImport: shouldPromptImport
-          ? { viewKey, guestCount: guestPatches.length }
-          : null,
       })
     } catch (error) {
       if (epoch !== hydrationEpoch || activeScope !== scope) return
@@ -359,8 +330,21 @@ export function createPatchLibraryController() {
 
   function handleScopeChange(event) {
     const detail = event?.detail || {}
-    const nextScope = detail.scope ?? attachedShell?.scope ?? null
+    const hasExplicitScope = Object.prototype.hasOwnProperty.call(detail, 'scope')
+    const nextScope = hasExplicitScope ? detail.scope : (attachedShell?.scope ?? null)
     if (!nextScope) {
+      const explicitClearReason =
+        detail.reason === 'signed-out' ||
+        detail.reason === 'revoked' ||
+        detail.reason === 'manual-disconnect'
+      const isTransientRetained =
+        detail.retained === true ||
+        detail.reason === 'transient-disconnect' ||
+        (detail.retained !== false && !explicitClearReason)
+      if (isTransientRetained) {
+        suspendLiveScope()
+        return
+      }
       clearAuthenticatedState()
       return
     }
@@ -373,8 +357,12 @@ export function createPatchLibraryController() {
     const nextScope =
       snapshot.runtime?.status === 'connected' ? snapshot.runtime.scope : null
     if (!nextScope) {
-      if (state.connected || state.pcPatches.length > 0) {
-        clearAuthenticatedState()
+      if (snapshot.pendingRevocation === true || snapshot.identity?.status === 'signed-out') {
+        if (state.connected || state.pcPatches.length > 0 || state.viewKey) {
+          clearAuthenticatedState()
+        }
+      } else if (state.connected || activeScope) {
+        suspendLiveScope()
       }
       return
     }
@@ -388,7 +376,16 @@ export function createPatchLibraryController() {
     }
   }
 
-  function handleDisconnectedOrRevoked() {
+  function handleDisconnected(event) {
+    const detail = event?.detail || {}
+    if (detail.retained === false) {
+      clearAuthenticatedState()
+      return
+    }
+    suspendLiveScope()
+  }
+
+  function handleRevoked() {
     clearAuthenticatedState()
   }
 
@@ -398,8 +395,8 @@ export function createPatchLibraryController() {
     attachedShell = shell
     shell.addEventListener('nimi:scope-change', handleScopeChange)
     shell.addEventListener('nimi:state-change', handleStateChange)
-    shell.addEventListener('nimi:disconnected', handleDisconnectedOrRevoked)
-    shell.addEventListener('nimi:revoked', handleDisconnectedOrRevoked)
+    shell.addEventListener('nimi:disconnected', handleDisconnected)
+    shell.addEventListener('nimi:revoked', handleRevoked)
 
     // Passive startup check ONLY — never calls requireNimiRuntime({ silent: false }).
     if (shell.scope) {
@@ -411,8 +408,8 @@ export function createPatchLibraryController() {
     if (!attachedShell) return
     attachedShell.removeEventListener('nimi:scope-change', handleScopeChange)
     attachedShell.removeEventListener('nimi:state-change', handleStateChange)
-    attachedShell.removeEventListener('nimi:disconnected', handleDisconnectedOrRevoked)
-    attachedShell.removeEventListener('nimi:revoked', handleDisconnectedOrRevoked)
+    attachedShell.removeEventListener('nimi:disconnected', handleDisconnected)
+    attachedShell.removeEventListener('nimi:revoked', handleRevoked)
     attachedShell = null
   }
 
@@ -493,9 +490,7 @@ export function createPatchLibraryController() {
     const next = current.filter((p) => p.id !== id)
     writeGuestPatchesToLocalStorage(next)
     const normalized = normalizePatchList(next)
-    const nextPending =
-      state.pendingGuestImport && normalized.length === 0 ? null : state.pendingGuestImport
-    setState({ guestPatches: normalized, pendingGuestImport: nextPending })
+    setState({ guestPatches: normalized })
     return { status: 'deleted', scope: 'guest', id }
   }
 
@@ -612,15 +607,26 @@ export function createPatchLibraryController() {
     setState({ syncState: 'saving', lastError: null })
 
     try {
-      const nextPatches = state.pcPatches.filter((p) => p.id !== id)
+      let basePatches = state.pcPatches
+      let baseRevision = state.revision
+      if (activeScope !== scope || !state.connected) {
+        const remote = await readRemotePatchLibrary(scope.client.storage)
+        basePatches = remote.patches
+        baseRevision = remote.revision
+        activeScope = scope
+        activeViewKey = scope.viewKey || 'connected'
+      }
+
+      const nextPatches = basePatches.filter((p) => p.id !== id)
       const written = await writeRemotePatchLibrary(
         scope.client.storage,
         nextPatches,
-        state.revision + 1
+        baseRevision + 1
       )
       setState({
         connected: true,
         syncState: 'confirmed',
+        viewKey: scope.viewKey || state.viewKey,
         revision: written.revision,
         lastConfirmedAt: written.updatedAt,
         lastError: null,
@@ -634,64 +640,6 @@ export function createPatchLibraryController() {
     }
   }
 
-  async function importGuestPatchesToPc({ clearGuestAfterImport = false } = {}) {
-    const guestPatches = readGuestPatchesFromLocalStorage()
-    if (guestPatches.length === 0) {
-      setState({ pendingGuestImport: null })
-      return { status: 'noop', importedCount: 0 }
-    }
-
-    const res = await requireStorageScope('Import Guest Drafts to Nimi PC')
-    if (!res.ok) return res
-
-    const { scope } = res
-    setState({ syncState: 'saving', lastError: null })
-
-    try {
-      const remote = await readRemotePatchLibrary(scope.client.storage)
-      const existingIds = new Set(remote.patches.map((p) => p.id))
-      const toAdd = guestPatches.filter((p) => !existingIds.has(p.id))
-      const merged = normalizePatchList([...toAdd, ...remote.patches])
-      const written = await writeRemotePatchLibrary(
-        scope.client.storage,
-        merged,
-        remote.revision + 1
-      )
-
-      const viewKey = scope.viewKey || activeViewKey
-      if (viewKey) markImportDismissedForViewKey(viewKey)
-
-      let remainingGuest = guestPatches
-      if (clearGuestAfterImport) {
-        writeGuestPatchesToLocalStorage([])
-        remainingGuest = []
-      }
-
-      setState({
-        connected: true,
-        syncState: 'confirmed',
-        revision: written.revision,
-        lastConfirmedAt: written.updatedAt,
-        lastError: null,
-        guestPatches: remainingGuest,
-        pcPatches: written.patches,
-        pendingGuestImport: null,
-      })
-
-      return { status: 'imported', importedCount: toAdd.length, totalPcCount: written.patches.length }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      setState({ syncState: 'error', lastError: message })
-      return { status: 'error', message }
-    }
-  }
-
-  function dismissGuestImport() {
-    const viewKey = state.pendingGuestImport?.viewKey || activeViewKey
-    if (viewKey) markImportDismissedForViewKey(viewKey)
-    setState({ pendingGuestImport: null })
-  }
-
   return {
     start,
     stop,
@@ -702,8 +650,6 @@ export function createPatchLibraryController() {
     connectAndRefreshPcLibrary,
     savePcPatch,
     deletePcPatch,
-    importGuestPatchesToPc,
-    dismissGuestImport,
   }
 }
 

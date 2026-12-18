@@ -459,17 +459,7 @@
   margin: 2px 0;
 }
 
-.nimi-import-prompt {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(44, 230, 216, 0.45);
-  background: rgba(44, 230, 216, 0.1);
-}
-
-.nimi-import-prompt.is-hidden {
+.nimi-library-meta.is-hidden {
   display: none;
 }
 
