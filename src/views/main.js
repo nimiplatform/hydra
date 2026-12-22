@@ -1,6 +1,6 @@
 import html from 'choo/html'
 import info from './info.js'
-import Hydra from './Hydra.js'
+import Hydra from '#hydra-canvas'
 import Editor from './EditorComponent.js'
 
 export default function mainView(state, emit) {

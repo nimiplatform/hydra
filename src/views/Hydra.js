@@ -1,8 +1,6 @@
 import html from 'choo/html'
 import Component from 'choo/component'
-import HydraSynth from 'hydra-synth'
-import P5 from './../lib/p5-wrapper.js'
-import HydraAudioSignal from './../lib/synthetic-audio.js'
+import startSynth from '../lib/start-synth.js'
 
 export default class HydraCanvas extends Component {
   constructor(id, state, emit) {
@@ -18,55 +16,10 @@ export default class HydraCanvas extends Component {
   }
 
   load(element) {
-    if (typeof window !== 'undefined' && typeof window.Hydra === 'undefined') {
-      window.Hydra = HydraSynth
-    }
-
-    const isIOS =
-      (/iPad|iPhone|iPod/.test(navigator.platform) ||
-        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) &&
-      !window.MSStream
-    const precisionValue = isIOS ? 'highp' : 'mediump'
-
-    const canvas = element.querySelector('canvas')
-    // Always disable hydra-synth's startup getUserMedia audio probe: Hydra boots
-    // with built-in synthetic audio/visual signals and only requests mic/camera
-    // permissions when explicitly selected by the user.
-    const hydraOptions = {
-      detectAudio: false,
-      canvas,
-      precision: precisionValue,
-      width: window.innerWidth,
-      height: window.innerHeight,
-    }
-
-    this.hydra = new HydraSynth(hydraOptions)
-
-    this.audio = new HydraAudioSignal({
-      numBins: 4,
-      parentEl: canvas?.parentNode ?? null,
-      getTime: () => this.hydra?.synth?.time ?? 0,
-      getBpm: () => this.hydra?.synth?.bpm ?? 30,
-    })
-    this.hydra.synth.a = this.audio
-    if (typeof this.hydra.sandbox?.add === 'function') {
-      this.hydra.sandbox.add('a')
-    } else if (typeof window !== 'undefined') {
-      window.a = this.audio
-    }
-    // Enable frame-loop ticking on our synthetic/opt-in audio controller.
-    this.hydra.detectAudio = true
-
-    this._handleResize = () => {
-      if (!this.hydra || typeof this.hydra.setResolution !== 'function') return
-      const nextWidth = Math.max(1, window.innerWidth)
-      const nextHeight = Math.max(1, window.innerHeight)
-      this.hydra.setResolution(nextWidth, nextHeight)
-    }
-    window.addEventListener('resize', this._handleResize)
-
-    window.hydraSynth = this.hydra
-    window.P5 = P5
+    const { hydra, audio, resize } = startSynth(element.querySelector('canvas'))
+    this.hydra = hydra
+    this.audio = audio
+    this._handleResize = resize
     this.emit('hydra loaded')
   }
 

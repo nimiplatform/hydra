@@ -1,6 +1,7 @@
 import html from 'choo/html'
 
 export default function toolbar(state, emit) {
+  const hosted = import.meta.env.MODE === 'web-release'
   const hidden = state.showInfo ? 'hidden' : ''
   const { t } = state.translation
 
@@ -65,20 +66,20 @@ export default function toolbar(state, emit) {
     </button>
     ${icon('run', `fa-play-circle ${hidden}`, t('toolbar.run'), 'editor: eval all')}
     ${icon('clear', `fa fa-trash ${hidden}`, t('toolbar.clear'), 'clear all')}
-    ${icon(
+    ${hosted ? '' : icon(
       'mic-input',
       `${micActive ? 'fa-microphone icon-media-active' : 'fa-microphone-slash'} ${hidden}`,
       micTitle,
       'media: toggle microphone'
     )}
-    ${icon(
+    ${hosted ? '' : icon(
       'cam-input',
       `${camActive ? 'fa-video icon-media-active' : 'fa-video-slash'} ${hidden}`,
       camTitle,
       'media: toggle camera'
     )}
-    ${icon('screencap', `fa-camera ${hidden}`, t('toolbar.screencap'), 'screencap')}
-    ${toggleExtensions}
+    ${icon('screencap', `${hosted ? 'fa-download' : 'fa-camera'} ${hidden}`, t(hosted ? 'toolbar.save-code' : 'toolbar.screencap'), 'screencap')}
+    ${hosted ? '' : toggleExtensions}
     ${icon('shuffle', 'fa-random', t('toolbar.shuffle'), 'gallery:showExample')}
     ${icon('mutator', `fa-dice ${hidden}`, t('toolbar.random'), 'editor: randomize')}
     ${state.serverURL === null ? '' : icon('share', `fa-upload ${hidden}`, t('toolbar.upload'), 'gallery:shareSketch')}

@@ -9,6 +9,9 @@ export default {
         shuffle: 'show random sketch',
         random: 'make random change',
         screencap: 'save PNG & JS snapshot (ctrl+shift+s)',
+        'save-code': 'Save JS code (Ctrl+Shift+S)',
+        'preview-unavailable': 'Preview unavailable. Save your code and reload Hydra.',
+        'preview-too-large': 'This patch is too large to preview. Try running a smaller block.',
         'mic-synthetic': 'Audio input: Built-in synthetic signal (click to enable live microphone)',
         'mic-active': 'Audio input: Live microphone active (click to return to synthetic signal)',
         'cam-off': 'Camera source s0: Off (click to enable webcam on s0)',
@@ -33,7 +36,10 @@ export default {
         'description-detailed':
           'Hydra is written in JavaScript and compiles to WebGL under the hood. The syntax is inspired by analog modular synthesis, in which chaining or patching a set of transformations together generates a visual result.',
         uses: 'Hydra can be used:',
-        'uses-list': [
+        'uses-list': import.meta.env.MODE === 'web-release' ? [
+          'Run a self-contained patch with Hydra, built-in audio signals (a.fft) and p5.js. Each run starts a fresh preview.',
+          'Save your code with Ctrl+Shift+S. Use Hydra on Desktop for PNG capture, microphone, camera and external scripts.',
+        ] : [
           'to mix and add effects to camera feeds, screenshares, live streams, and videos',
           'to create generative and audio-reactive visuals, and share them online with others',
           'in combination with other javascript libraries such as P5.js, Tone.js, THREE.js, or gibber',
@@ -69,6 +75,9 @@ export default {
         shuffle: '切换随机示例',
         random: '随机变异参数',
         screencap: '保存 PNG 画面与 JS 代码 (Ctrl+Shift+S)',
+        'save-code': '保存 JS 代码 (Ctrl+Shift+S)',
+        'preview-unavailable': '预览暂不可用，请保存代码后重新加载 Hydra。',
+        'preview-too-large': '补丁过大，无法预览。请尝试运行较小的代码块。',
         'mic-synthetic': '音频输入：内置合成信号（点击启用实时麦克风）',
         'mic-active': '音频输入：实时麦克风已启用（点击切回合成信号）',
         'cam-off': '摄像头源 s0：关闭（点击启用摄像头至 s0）',
@@ -93,7 +102,10 @@ export default {
         'description-detailed':
           'Hydra 基于 JavaScript 编写并在底层实时编译为 WebGL 着色器。其语法灵感来自模拟模块化视频合成器，通过串联振荡器、噪声、色彩与调制变换生成动态视觉画面。',
         uses: 'Hydra 可用于：',
-        'uses-list': [
+        'uses-list': import.meta.env.MODE === 'web-release' ? [
+          '使用 Hydra、内置音频信号（a.fft）和 p5.js 创作。每次运行都会重置预览，请选取可以独立执行的代码。',
+          '按 Ctrl+Shift+S 保存代码。如需 PNG 截图、麦克风、摄像头或外部脚本，请使用桌面版 Hydra。',
+        ] : [
           '为摄像头、屏幕共享、视频流和本地视频添加实时特效',
           '创作生成艺术与音频响应视觉画面',
           '与 P5.js、Tone.js、THREE.js 等 JavaScript 库组合创作',

@@ -830,7 +830,7 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
     if (!generatedCode.trim()) return
     applyCodeLive(generatedCode)
     const zh = getZh()
-    setAiStatus('info', zh ? '已应用并实时运行到画布！' : 'Applied and running live on the canvas!')
+    setAiStatus('info', zh ? '已应用代码，请在画布上查看预览。' : 'Code applied. Check the preview on the canvas.')
   })
 
   insertBtn.addEventListener('click', () => {

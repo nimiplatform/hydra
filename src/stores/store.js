@@ -13,7 +13,7 @@ export default function store(state, emitter) {
 
   // if backend gallery endpoint supplied, then enable gallery functionality
   const SERVER_URL = import.meta.env.VITE_SERVER_URL
-  state.serverURL = SERVER_URL !== undefined ? SERVER_URL : null
+  state.serverURL = import.meta.env.MODE === 'web-release' ? null : SERVER_URL ?? null
 
   window._reportError = (err) => {
     state.errorMessage = err.message
@@ -28,12 +28,14 @@ export default function store(state, emitter) {
   })
 
   emitter.on('repl: eval', (code = '', callback) => {
-    repl.eval(code, (info) => {
+    const onResult = (info) => {
       state.errorMessage = info.errorMessage
       state.isError = info.isError
       if (callback) callback(info.codeString, info.isError)
       emitter.emit('render')
-    })
+    }
+    if (import.meta.env.MODE === 'web-release') state.hydra.preview(code, onResult)
+    else repl.eval(code, onResult)
   })
 
   emitter.on('screencap', () => {
@@ -60,8 +62,12 @@ export default function store(state, emitter) {
       state.hydra?.disableCamera?.()
       state.cameraEnabled = false
     }
-    if (typeof hush === 'function') hush()
-    if (typeof window !== 'undefined') window.speed = 1
+    if (import.meta.env.MODE === 'web-release') {
+      emitter.emit('repl: eval', '')
+    } else {
+      if (typeof hush === 'function') hush()
+      if (typeof window !== 'undefined') window.speed = 1
+    }
     emitter.emit('gallery: clear')
     editor.clear()
   }

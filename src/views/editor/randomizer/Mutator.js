@@ -81,6 +81,10 @@ export default class Mutator {
         let regen = generate(ast, {comments: true});
 
         this.editor.cm.setValue(regen);
+        if (import.meta.env.MODE === 'web-release') {
+          this.editor.emit('repl: eval', regen)
+          return
+        }
 				try {
         // Evaluate the updated expression.
         repl.eval(regen, (code, error) => {
@@ -121,6 +125,7 @@ export default class Mutator {
 
   setText(text) {
     this.editor.cm.setValue(text);
+    if (import.meta.env.MODE === 'web-release') return this.editor.emit('repl: eval', text)
     repl.eval(text, (code, error) => {
     });
 

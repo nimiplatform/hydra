@@ -80,18 +80,19 @@ if (typeof bundleVersion !== 'string' || !bundleVersion.trim()) {
 
 const assetsDir = `_releases/${bundleVersion}/assets`
 // Keep the font paths relative to the versioned stylesheets.
-for (const asset of ['css', 'webfonts', 'p5.min.js']) {
+for (const asset of ['css', 'webfonts']) {
   renameSync(path.join(outDir, asset), path.join(outDir, assetsDir, asset))
 }
 const html = readFileSync(indexHtmlPath, 'utf8')
   .replaceAll('href="/css/', `href="/${assetsDir}/css/`)
-  .replace('src="/p5.min.js"', `src="/${assetsDir}/p5.min.js"`)
+  .replace('<script src="/p5.min.js" defer></script>', '')
+// p5 is already bundled into the isolated preview document.
+rmSync(path.join(outDir, 'p5.min.js'))
 writeFileSync(indexHtmlPath, html)
 
 const requiredPaths = [
   assetsDir,
   `_releases/${bundleVersion}/app-icon.png`,
-  `${assetsDir}/p5.min.js`,
   'favicon.png',
   `${assetsDir}/css/style.css`,
   `${assetsDir}/css/fontawesome.css`,

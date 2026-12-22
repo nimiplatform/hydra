@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { defineConfig } from 'vite'
+import { build, defineConfig } from 'vite'
 import { nimiAppVitePlugin } from '@nimiplatform/app-tools/vite'
 
 const repoRoot = path.dirname(fileURLToPath(import.meta.url))
@@ -56,7 +56,25 @@ function normalizeHostedWebPublicPathsPlugin(isWebRelease) {
   }
 }
 
-export default defineConfig(({ mode }) => {
+// The preview cannot fetch scripts. Package the renderer as text for its own
+// document, keeping the WebGL compiler out of the Hosted Web editor.
+async function buildPreviewScripts() {
+  const [bundle] = await build({
+    configFile: false,
+    publicDir: false,
+    define: { 'process.env': {}, global: 'globalThis' },
+    build: {
+      write: false,
+      lib: { entry: path.join(repoRoot, 'src/hosted/runtime.js'), formats: ['iife'], name: 'HydraPreview' },
+    },
+  })
+  const p5 = fs.readFileSync(path.join(repoRoot, 'public/p5.min.js'), 'utf8')
+  return [p5, bundle.output[0].code]
+    .map(code => '<script>' + code.replace(/<\/script/gi, '<\\/script') + '\n</script>')
+    .join('')
+}
+
+export default defineConfig(async ({ mode }) => {
   const isWebRelease = mode === 'web-release'
   const isWebCarrier =
     mode === 'web' || isWebRelease || process.env.NIMI_APP_CARRIER === 'web'
@@ -66,7 +84,13 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: isWebRelease ? '/' : './',
+    resolve: {
+      alias: {
+        '#hydra-canvas': path.join(repoRoot, isWebRelease ? 'src/hosted/Preview.js' : 'src/views/Hydra.js'),
+      },
+    },
     define: {
+      ...(isWebRelease ? { __HYDRA_PREVIEW_SCRIPTS__: JSON.stringify(await buildPreviewScripts()) } : {}),
       'process.env': {},
       global: 'globalThis',
       'import.meta.env.VITE_NIMI_MODE': JSON.stringify('1'),
