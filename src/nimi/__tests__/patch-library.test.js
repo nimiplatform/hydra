@@ -175,6 +175,10 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     // Connect Alice's scope — local patches must NOT be silently merged and no forced import modal/banner state is raised
     shell.scope = scope
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
+      view: { viewKey: scope.viewKey, scope },
+      revoked: false,
       identity: { status: 'signed-in', user: { displayName: 'Alice' } },
       runtime: { status: 'connected', scope },
     }
@@ -237,9 +241,12 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     const shell = createMockShell({
       scope,
       snapshot: {
+        webView: null,
+        pendingRevocation: false,
+        revoked: false,
         identity: { status: 'signed-in', user: { displayName: 'Carol' } },
         runtime: { status: 'connected', scope },
-        webView: { viewKey: 'acct-carol', scope },
+        view: { viewKey: 'acct-carol', scope },
       },
     })
     setNimiShellOverrides({
@@ -274,10 +281,12 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     // Transient disconnect: retained=true, reason='transient-disconnect'
     shell.scope = null
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-in', user: { displayName: 'Carol' } },
       runtime: { status: 'recovering' },
-      pendingRevocation: false,
-      webView: { viewKey: 'acct-carol', scope: null },
+      revoked: false,
+      view: { viewKey: 'acct-carol', scope: null },
     }
     shell.dispatch('nimi:disconnected', { manual: false, retained: true })
     shell.dispatch('nimi:scope-change', {
@@ -305,10 +314,12 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
 
     // Now explicit sign-out: retained=false, reason='signed-out'
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-out' },
       runtime: { status: 'disconnected' },
-      pendingRevocation: false,
-      webView: null,
+      revoked: false,
+      view: null,
     }
     shell.dispatch('nimi:scope-change', {
       scope: null,
@@ -386,6 +397,10 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     const shell = createMockShell({
       scope,
       snapshot: {
+        webView: null,
+        pendingRevocation: false,
+        view: { viewKey: scope.viewKey, scope },
+        revoked: false,
         identity: { status: 'signed-in', user: { displayName: 'Bob' } },
         runtime: { status: 'connected', scope },
       },
@@ -491,9 +506,12 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     const shell = createMockShell({
       scope: aliceScope,
       snapshot: {
+        webView: null,
+        pendingRevocation: false,
+        revoked: false,
         identity: { status: 'signed-in', user: { displayName: 'Alice' }, viewKey: 'acct-alice' },
         runtime: { status: 'connected', scope: aliceScope },
-        webView: { viewKey: 'acct-alice', scope: aliceScope },
+        view: { viewKey: 'acct-alice', scope: aliceScope },
       },
     })
     setNimiShellOverrides({
@@ -521,9 +539,12 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     // Switch directly to Bob's scope whose hydration fails — Alice's patches/revision/timestamp must already be cleared
     shell.scope = bobScope
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
+      revoked: false,
       identity: { status: 'signed-in', user: { displayName: 'Bob' }, viewKey: 'acct-bob' },
       runtime: { status: 'connected', scope: bobScope },
-      webView: { viewKey: 'acct-bob', scope: bobScope },
+      view: { viewKey: 'acct-bob', scope: bobScope },
     }
     shell.dispatch('nimi:scope-change', {
       scope: bobScope,
@@ -545,10 +566,12 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     // Explicit manual-disconnect and session-changed clear authenticated state
     shell.scope = null
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-in', user: { displayName: 'Bob' }, viewKey: 'acct-bob' },
       runtime: { status: 'disconnected', reason: 'manual-disconnect' },
-      pendingRevocation: false,
-      webView: null,
+      revoked: false,
+      view: null,
     }
     shell.dispatch('nimi:scope-change', {
       scope: null,
@@ -575,9 +598,12 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     const shell = createMockShell({
       scope,
       snapshot: {
+        webView: null,
+        pendingRevocation: false,
+        revoked: false,
         identity: { status: 'signed-in', user: { displayName: 'Alice' }, viewKey: 'acct-alice' },
         runtime: { status: 'connected', scope },
-        webView: { viewKey: 'acct-alice', scope },
+        view: { viewKey: 'acct-alice', scope },
       },
     })
     setNimiShellOverrides({
@@ -613,28 +639,37 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     library.stop()
   })
 
-  it('resolves canonical viewKey with strict app-shell@0.27.0 precedence without mixing identity namespace', () => {
+  it('resolves canonical viewKey with strict App Shell 0.28 precedence without mixing identity namespace', () => {
     const scope1 = { viewKey: 'connection-1' }
     const scope2 = { viewKey: 'connection-2' }
     const hostedSnapshot = {
+      webView: null,
+      pendingRevocation: false,
+      revoked: false,
       identity: { status: 'signed-in', viewKey: 'identity-1' },
       runtime: { status: 'connected', scope: scope1 },
-      webView: { viewKey: 'web-1-1', scope: scope1 },
+      view: { viewKey: 'web-1-1', scope: scope1 },
     }
     const desktopSnapshot = {
+      webView: null,
+      pendingRevocation: false,
+      revoked: false,
       identity: { status: 'signed-in', viewKey: 'identity-1' },
       runtime: { status: 'connected', scope: scope1 },
-      webView: null,
+      view: { viewKey: scope1.viewKey, scope: scope1 },
     }
     const desktopDisconnectedSnapshot = {
+      webView: null,
+      pendingRevocation: false,
+      revoked: false,
       identity: { status: 'signed-in', viewKey: 'identity-1' },
       runtime: { status: 'disconnected' },
-      webView: null,
+      view: null,
     }
 
     expect(resolveViewKey('web-2-1', hostedSnapshot, scope1)).toBe('web-2-1')
     expect(resolveViewKey(undefined, hostedSnapshot, scope1)).toBe('web-1-1')
-    // Stale webView belonging to scope1 must not mask a different scope2
+    // Stale view belonging to scope1 must not mask a different scope2
     expect(resolveViewKey(undefined, hostedSnapshot, scope2)).toBe('connection-2')
     expect(resolveViewKey(undefined, desktopSnapshot, scope1)).toBe('connection-1')
     // Must never fall back to snapshot.identity.viewKey
@@ -667,13 +702,15 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     const unsubscribe = library.subscribe((snap) => history.push(snap))
     library.start()
 
-    // Connect Hosted Web session with distinct app-shell@0.27.0 namespaces
+    // Connect Hosted Web session with distinct App Shell 0.28 namespaces
     shell.scope = scope1
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-in', user: { displayName: 'Alice' }, viewKey: 'identity-1' },
       runtime: { status: 'connected', scope: scope1 },
-      pendingRevocation: false,
-      webView: { viewKey: 'web-1-1', scope: scope1 },
+      revoked: false,
+      view: { viewKey: 'web-1-1', scope: scope1 },
     }
     shell.dispatch('nimi:scope-change', {
       scope: scope1,
@@ -705,13 +742,15 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     // Track every snapshot from this point forward to guarantee ZERO false clears
     history.length = 0
 
-    // Retained transient disconnect keeps webView 'web-1-1' with scope: null
+    // Retained transient disconnect keeps view 'web-1-1' with scope: null
     shell.scope = null
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-in', user: { displayName: 'Alice' }, viewKey: 'identity-1' },
       runtime: { status: 'recovering' },
-      pendingRevocation: false,
-      webView: { viewKey: 'web-1-1', scope: null },
+      revoked: false,
+      view: { viewKey: 'web-1-1', scope: null },
     }
     shell.dispatch('nimi:disconnected', { manual: false, retained: true })
     shell.dispatch('nimi:scope-change', {
@@ -729,7 +768,7 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     expect(retainedSnap.revision).toBe(3)
     expect(retainedSnap.pcPatches.map((p) => p.name)).toEqual(['Hosted A'])
 
-    // Reconnect with a fresh connection scope ('connection-2') under the same webView ('web-1-1')
+    // Reconnect with a fresh connection scope ('connection-2') under the same view ('web-1-1')
     let releaseRead
     const originalReadJson = storage.readJson
     storage.readJson = vi.fn(async (relativePath) => {
@@ -742,10 +781,12 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     currentScope = scope2
     shell.scope = scope2
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-in', user: { displayName: 'Alice' }, viewKey: 'identity-1' },
       runtime: { status: 'connected', scope: scope2 },
-      pendingRevocation: false,
-      webView: { viewKey: 'web-1-1', scope: scope2 },
+      revoked: false,
+      view: { viewKey: 'web-1-1', scope: scope2 },
     }
     shell.dispatch('nimi:scope-change', {
       scope: scope2,
@@ -791,7 +832,7 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     library.stop()
   })
 
-  it('keeps Desktop (webView: null) connection-1 consistent across scope-change and same-tick state-change (identity-1) with zero false clears', async () => {
+  it('keeps Desktop (scope-backed view) connection-1 consistent across scope-change and same-tick state-change (identity-1) with zero false clears', async () => {
     const storage = createMemoryStorage()
     const desktopScope = {
       viewKey: 'connection-1',
@@ -812,10 +853,12 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
 
     shell.scope = desktopScope
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-in', user: { displayName: 'Alice' }, viewKey: 'identity-1' },
       runtime: { status: 'connected', scope: desktopScope },
-      pendingRevocation: false,
-      webView: null,
+      revoked: false,
+      view: { viewKey: desktopScope.viewKey, scope: desktopScope },
     }
     shell.dispatch('nimi:scope-change', {
       scope: desktopScope,
@@ -835,20 +878,22 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
 
     history.length = 0
 
-    // Subsequent same-tick / follow-up Desktop state-change events with webView: null and identity-1 must NEVER clear
+    // Subsequent same-tick / follow-up Desktop state-change events with view: null and identity-1 must NEVER clear
     shell.dispatch('nimi:state-change', { snapshot: shell.snapshot })
     expect(library.getSnapshot().connected).toBe(true)
     expect(library.getSnapshot().viewKey).toBe('connection-1')
     expect(library.getSnapshot().pcPatches).toHaveLength(1)
     expect(library.getSnapshot().revision).toBe(1)
 
-    // Even a transient Desktop state-change with webView: null and same identity-1 suspends instead of falsely clearing
+    // Even a transient Desktop state-change with view: null and same identity-1 suspends instead of falsely clearing
     shell.scope = null
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-in', user: { displayName: 'Alice' }, viewKey: 'identity-1' },
       runtime: { status: 'recovering' },
-      pendingRevocation: false,
-      webView: null,
+      revoked: false,
+      view: null,
     }
     shell.dispatch('nimi:state-change', { snapshot: shell.snapshot })
 
@@ -897,10 +942,12 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
 
     shell.scope = aliceScope
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-in', user: { displayName: 'Alice' }, viewKey: 'identity-1' },
       runtime: { status: 'connected', scope: aliceScope },
-      pendingRevocation: false,
-      webView: { viewKey: 'web-1-1', scope: aliceScope },
+      revoked: false,
+      view: { viewKey: 'web-1-1', scope: aliceScope },
     }
     shell.dispatch('nimi:scope-change', {
       scope: aliceScope,
@@ -930,10 +977,12 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
 
     shell.scope = bobScope
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-in', user: { displayName: 'Bob' }, viewKey: 'identity-2' },
       runtime: { status: 'connected', scope: bobScope },
-      pendingRevocation: false,
-      webView: { viewKey: 'web-2-1', scope: bobScope },
+      revoked: false,
+      view: { viewKey: 'web-2-1', scope: bobScope },
     }
     shell.dispatch('nimi:scope-change', {
       scope: bobScope,
@@ -989,10 +1038,12 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     // 1) manual-disconnect -> stale in-flight write error -> state-change-only explicit signed-out
     shell.scope = scope1
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-in', user: { displayName: 'Alice' }, viewKey: 'identity-1' },
       runtime: { status: 'connected', scope: scope1 },
-      pendingRevocation: false,
-      webView: { viewKey: 'web-1-1', scope: scope1 },
+      revoked: false,
+      view: { viewKey: 'web-1-1', scope: scope1 },
     }
     shell.dispatch('nimi:scope-change', {
       scope: scope1,
@@ -1019,10 +1070,12 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
 
     shell.scope = null
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-in', user: { displayName: 'Alice' }, viewKey: 'identity-1' },
       runtime: { status: 'disconnected', reason: 'manual-disconnect' },
-      pendingRevocation: false,
-      webView: null,
+      revoked: false,
+      view: null,
     }
     shell.dispatch('nimi:scope-change', {
       scope: null,
@@ -1044,10 +1097,12 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
 
     // Now explicit signed-out arrives via nimi:state-change ONLY (no nimi:scope-change because scope/viewKey were already null)
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-out' },
       runtime: { status: 'disconnected', reason: 'signed-out' },
-      pendingRevocation: false,
-      webView: null,
+      revoked: false,
+      view: null,
     }
     shell.dispatch('nimi:state-change', { snapshot: shell.snapshot })
 
@@ -1060,7 +1115,7 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     expect(afterManualSignOut.pcPatches).toEqual([])
     expect(afterManualSignOut.guestPatches.map((p) => p.name)).toEqual(['Keep Guest'])
 
-    // 2) app-shell@0.27.0 revocation reason code & pendingRevocation -> stale error -> state-change-only signed-out
+    // 2) App Shell 0.28 revocation reason code & revoked -> stale error -> state-change-only signed-out
     storage.writeJson = origWriteJson
     const scope2 = {
       viewKey: 'connection-2',
@@ -1070,10 +1125,12 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     setRequireRuntimeOverride(async () => ({ ok: true, scope: scope2 }))
     shell.scope = scope2
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-in', user: { displayName: 'Alice' }, viewKey: 'identity-1' },
       runtime: { status: 'connected', scope: scope2 },
-      pendingRevocation: false,
-      webView: { viewKey: 'web-1-1', scope: scope2 },
+      revoked: false,
+      view: { viewKey: 'web-1-1', scope: scope2 },
     }
     shell.dispatch('nimi:scope-change', {
       scope: scope2,
@@ -1090,22 +1147,24 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     // Revocation reasonCode via state-change clears immediately even while identity is still signed-in
     shell.scope = null
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-in', user: { displayName: 'Alice' }, viewKey: 'identity-1' },
       runtime: { status: 'unavailable' },
-      pendingRevocation: false,
+      revoked: true,
       issue: {
         area: 'runtime',
         reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED',
         message: 'App source paused.',
       },
-      webView: null,
+      view: null,
     }
     shell.dispatch('nimi:state-change', { snapshot: shell.snapshot })
     expect(library.getSnapshot().syncState).toBe('guest-local')
     expect(library.getSnapshot().pcPatches).toEqual([])
     expect(library.getSnapshot().viewKey).toBeNull()
 
-    // Simulate pendingRevocation + stale write error followed by state-change-only explicit signed-out
+    // Simulate revoked + stale write error followed by state-change-only explicit signed-out
     let rejectRevokedWrite
     storage.writeJson = vi.fn(
       () =>
@@ -1121,10 +1180,12 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     setRequireRuntimeOverride(async () => ({ ok: true, scope: scope3 }))
     shell.scope = scope3
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-in', user: { displayName: 'Alice' }, viewKey: 'identity-1' },
       runtime: { status: 'connected', scope: scope3 },
-      pendingRevocation: false,
-      webView: { viewKey: 'web-1-1', scope: scope3 },
+      revoked: false,
+      view: { viewKey: 'web-1-1', scope: scope3 },
     }
     shell.dispatch('nimi:scope-change', {
       scope: scope3,
@@ -1143,10 +1204,12 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
 
     shell.scope = null
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-out' },
       runtime: { status: 'disconnected' },
-      pendingRevocation: true,
-      webView: null,
+      revoked: true,
+      view: null,
     }
     shell.dispatch('nimi:state-change', { snapshot: shell.snapshot })
 
@@ -1156,10 +1219,12 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     expect(library.getSnapshot().lastError).toBe('Revoked during write')
 
     shell.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-out' },
       runtime: { status: 'disconnected', reason: 'signed-out' },
-      pendingRevocation: false,
-      webView: null,
+      revoked: false,
+      view: null,
     }
     shell.dispatch('nimi:state-change', { snapshot: shell.snapshot })
 

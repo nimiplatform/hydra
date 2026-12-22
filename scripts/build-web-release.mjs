@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -79,18 +79,27 @@ if (typeof bundleVersion !== 'string' || !bundleVersion.trim()) {
 }
 
 const assetsDir = `_releases/${bundleVersion}/assets`
+// Keep the font paths relative to the versioned stylesheets.
+for (const asset of ['css', 'webfonts', 'p5.min.js']) {
+  renameSync(path.join(outDir, asset), path.join(outDir, assetsDir, asset))
+}
+const html = readFileSync(indexHtmlPath, 'utf8')
+  .replaceAll('href="/css/', `href="/${assetsDir}/css/`)
+  .replace('src="/p5.min.js"', `src="/${assetsDir}/p5.min.js"`)
+writeFileSync(indexHtmlPath, html)
+
 const requiredPaths = [
   assetsDir,
   `_releases/${bundleVersion}/app-icon.png`,
-  'p5.min.js',
+  `${assetsDir}/p5.min.js`,
   'favicon.png',
-  'css/style.css',
-  'css/fontawesome.css',
-  'css/codemirror.css',
-  'css/tomorrow-night-eighties.css',
-  'css/show-hint.css',
-  'css/modal.css',
-  'webfonts/fa-solid-900.woff2',
+  `${assetsDir}/css/style.css`,
+  `${assetsDir}/css/fontawesome.css`,
+  `${assetsDir}/css/codemirror.css`,
+  `${assetsDir}/css/tomorrow-night-eighties.css`,
+  `${assetsDir}/css/show-hint.css`,
+  `${assetsDir}/css/modal.css`,
+  `${assetsDir}/webfonts/fa-solid-900.woff2`,
 ]
 
 for (const rel of requiredPaths) {

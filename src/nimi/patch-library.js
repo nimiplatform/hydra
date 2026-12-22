@@ -192,15 +192,6 @@ export async function writeRemotePatchLibrary(storage, patches, revision = 1) {
   }
 }
 
-const REVOCATION_REASON_CODES = new Set([
-  'RUNTIME_CLIENT_SOURCE_PAUSED',
-  'RUNTIME_CLIENT_NOT_ADMITTED',
-  'SOURCE_NOT_ALLOWED',
-  'RUNTIME_CLIENT_CONTEXT_INVALID',
-  'PRIMARY_RUNTIME_BINDING_CHANGED',
-  'RUNTIME_CLIENT_SOURCE_CHANGED',
-])
-
 function resolveAccountLabel(snapshot) {
   if (!snapshot) return null
   if (snapshot.identity?.status === 'signed-in' && snapshot.identity.user) {
@@ -217,23 +208,20 @@ function resolveIdentityViewKey(snapshot) {
 }
 
 function isSnapshotRevoked(snapshot) {
-  if (!snapshot) return false
-  if (snapshot.pendingRevocation === true) return true
-  const reasonCode = snapshot.issue?.reasonCode
-  return typeof reasonCode === 'string' && REVOCATION_REASON_CODES.has(reasonCode)
+  return snapshot?.revoked === true
 }
 
 /**
- * Resolves the canonical `@nimiplatform/app-shell@0.27.0` viewKey using strict precedence:
+ * Resolves the canonical `@nimiplatform/app-shell@0.28.0` viewKey using strict precedence:
  * `explicitViewKey ?? matchingWebViewViewKey ?? scope?.viewKey ?? null`.
- * Never prefers `scope.viewKey` over a matching `webView.viewKey`, and never falls back to
+ * Never prefers `scope.viewKey` over a matching `view.viewKey`, and never falls back to
  * `snapshot.identity.viewKey`.
  */
 export function resolveViewKey(explicitViewKey, snapshot, scope) {
   if (typeof explicitViewKey === 'string' && explicitViewKey) {
     return explicitViewKey
   }
-  const webView = snapshot?.webView ?? null
+  const webView = snapshot?.view ?? null
   const webViewKey =
     typeof webView?.viewKey === 'string' && webView.viewKey ? webView.viewKey : null
   const matchingWebViewViewKey =
@@ -254,6 +242,7 @@ export function createPatchLibraryController() {
   let activeScope = null
   let activeViewKey = null
   let activeIdentityViewKey = null
+  // Only the cookie Web carrier retains its view when a live connection drops.
   let activeHasWebView = false
   let hydrationEpoch = 0
 
@@ -370,11 +359,7 @@ export function createPatchLibraryController() {
     } else if (viewChanged) {
       activeIdentityViewKey = null
     }
-    if (snapshot && Object.prototype.hasOwnProperty.call(snapshot, 'webView')) {
-      activeHasWebView = Boolean(snapshot.webView?.viewKey)
-    } else if (viewChanged) {
-      activeHasWebView = false
-    }
+    activeHasWebView = snapshot?.webView != null
 
     const sameRetainedView =
       !identityChanged && viewKey !== null && previousViewKey === viewKey
@@ -474,7 +459,7 @@ export function createPatchLibraryController() {
     const snapshot = event?.detail?.snapshot ?? attachedShell?.snapshot ?? null
     if (!snapshot) return
 
-    // Check revocation (pendingRevocation & app-shell revocation reason codes) BEFORE explicit signed-out.
+    // A revoked session takes precedence over connection and sign-out events.
     if (isSnapshotRevoked(snapshot)) {
       if (hasAuthenticatedOrResidualState()) {
         clearAuthenticatedState()
@@ -495,7 +480,7 @@ export function createPatchLibraryController() {
     const nextScope =
       snapshot.runtime?.status === 'connected'
         ? snapshot.runtime.scope
-        : (snapshot.webView?.scope ?? null)
+        : (snapshot.view?.scope ?? null)
     const snapshotViewKey = resolveViewKey(undefined, snapshot, nextScope)
     const nextIdentityViewKey = resolveIdentityViewKey(snapshot)
     const identityChanged = Boolean(
@@ -507,7 +492,7 @@ export function createPatchLibraryController() {
     if (!nextScope) {
       const viewChanged =
         Boolean(activeViewKey) &&
-        ((activeHasWebView && snapshot.webView === null) ||
+        ((activeHasWebView && snapshot.view === null) ||
           (snapshotViewKey !== null && snapshotViewKey !== activeViewKey))
       const shouldClear =
         snapshot.runtime?.reason === 'manual-disconnect' ||
@@ -529,9 +514,7 @@ export function createPatchLibraryController() {
       if (nextIdentityViewKey) {
         activeIdentityViewKey = nextIdentityViewKey
       }
-      if (Object.prototype.hasOwnProperty.call(snapshot, 'webView')) {
-        activeHasWebView = Boolean(snapshot.webView?.viewKey)
-      }
+      activeHasWebView = snapshot?.webView != null
       const patch = {}
       const nextLabel = resolveAccountLabel(snapshot)
       if (nextLabel !== state.accountLabel) {
@@ -712,11 +695,7 @@ export function createPatchLibraryController() {
       abortAllSynthStreams()
       activeViewKey = nextViewKey
       activeIdentityViewKey = nextIdentityViewKey
-      if (snapshot && Object.prototype.hasOwnProperty.call(snapshot, 'webView')) {
-        activeHasWebView = Boolean(snapshot.webView?.viewKey)
-      } else {
-        activeHasWebView = false
-      }
+      activeHasWebView = snapshot?.webView != null
     }
     setState({
       syncState: 'saving',
@@ -762,9 +741,7 @@ export function createPatchLibraryController() {
         if (nextIdentityViewKey) {
           activeIdentityViewKey = nextIdentityViewKey
         }
-        if (snapshot && Object.prototype.hasOwnProperty.call(snapshot, 'webView')) {
-          activeHasWebView = Boolean(snapshot.webView?.viewKey)
-        }
+        activeHasWebView = snapshot?.webView != null
       }
 
       const existingIndex = id ? basePatches.findIndex((p) => p.id === id) : -1
@@ -837,9 +814,7 @@ export function createPatchLibraryController() {
         if (nextIdentityViewKey) {
           activeIdentityViewKey = nextIdentityViewKey
         }
-        if (snapshot && Object.prototype.hasOwnProperty.call(snapshot, 'webView')) {
-          activeHasWebView = Boolean(snapshot.webView?.viewKey)
-        }
+        activeHasWebView = snapshot?.webView != null
       }
 
       const nextPatches = basePatches.filter((p) => p.id !== id)
