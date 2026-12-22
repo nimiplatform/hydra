@@ -146,6 +146,10 @@ transition: width 1s;
   color: #ccc;
 }
 
+.icon.icon-media-active {
+  color: #2ce6d8;
+}
+
 .language-select {
   padding: 8px;
   text-align: center;

@@ -25,7 +25,7 @@ AI routing and model credentials are managed through Nimi Center on your Nimi PC
 ## Known limitations
 
 - **WebGL required:** Live video synthesis requires hardware or software WebGL support in the host renderer.
-- **Camera and microphone permissions:** Webcam (`s0.initCam()`) and audio-reactive FFT (`a.fft[0]`) features require browser or desktop host media permissions when invoked.
+- **Camera and microphone permissions:** Hydra boots with built-in synthetic audio and visual signals by default and never requests camera or microphone permissions on startup. Microphone audio (`a.fft`) and webcam (`s0`) are only requested when you explicitly toggle them in the toolbar or evaluate `s0.initCam()`.
 - **Offline extensions browser:** Community Hydra extensions fetched from GitHub require internet access; all core synthesis, built-in presets, P5.js support, and Nimi AI/storage features work without external CDNs.
 - **Separate Desktop and Web partitions:** Nimi Desktop (`managed-web`) and Hosted Web (`web`) use separate Runtime storage partitions. Use `.js` export (`Ctrl+Shift+S`) to move individual patches across partitions if needed.
 

@@ -12,6 +12,8 @@
     "dev:shell": "nimi-app dev",
     "build": "vite build",
     "build:web": "vite build --mode web",
+    "build:web:release": "node scripts/build-web-release.mjs",
+    "check": "nimi-app check",
     "test": "vitest",
     "test:app": "vitest run",
     "sync": "nimi-app sync",
@@ -41,15 +43,15 @@
     "simple-peer": "^9.11.0",
     "socket.io-client": "^2.3.0",
     "superagent": "^7.0.1",
-    "@nimiplatform/sdk": "^0.26.0",
-    "@nimiplatform/app-shell": "^0.26.0"
+    "@nimiplatform/sdk": "^0.27.0",
+    "@nimiplatform/app-shell": "^0.27.0"
   },
   "devDependencies": {
     "jsdom": "^28.1.0",
     "terser": "^5.14.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2",
-    "@nimiplatform/app-tools": "^0.17.0",
+    "@nimiplatform/app-tools": "^0.18.0",
     "@nimiplatform/nimi-coding": "^0.7.1"
   },
   "private": true

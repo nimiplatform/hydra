@@ -6,29 +6,66 @@ import { nimiAppVitePlugin } from '@nimiplatform/app-tools/vite'
 
 const repoRoot = path.dirname(fileURLToPath(import.meta.url))
 
-const LEGACY_PUBLIC_FILES = ['bundle.js', 'bundle.min.js', 'bundle.min.js.map']
+const LEGACY_OR_EXCLUDED_PUBLIC_FILES = [
+  'bundle.js',
+  'bundle.min.js',
+  'bundle.min.js.map',
+  '404.html',
+  'service-worker.js',
+  'sw.js',
+]
 
-function stripLegacyPublicBundlesPlugin(outDir) {
+function readPackageVersion() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'))
+    return typeof pkg.version === 'string' && pkg.version.trim() ? pkg.version.trim() : '0.0.0'
+  } catch {
+    return '0.0.0'
+  }
+}
+
+function stripLegacyPublicBundlesPlugin() {
   return {
     name: 'hydra-strip-legacy-public-bundles',
-    closeBundle() {
-      for (const fileName of LEGACY_PUBLIC_FILES) {
-        const target = path.join(outDir, fileName)
+    apply: 'build',
+    enforce: 'post',
+    writeBundle(options) {
+      const targetOutDir = options.dir
+      if (!targetOutDir || !fs.existsSync(targetOutDir)) return
+      for (const fileName of LEGACY_OR_EXCLUDED_PUBLIC_FILES) {
+        const target = path.join(targetOutDir, fileName)
         if (fs.existsSync(target)) {
-          fs.rmSync(target, { force: true })
+          fs.rmSync(target, { recursive: true, force: true })
         }
       }
     },
   }
 }
 
+function normalizeHostedWebPublicPathsPlugin(isWebRelease) {
+  return {
+    name: 'hydra-hosted-web-public-paths',
+    apply: 'build',
+    transformIndexHtml(html) {
+      if (!isWebRelease) return html
+      return html.replace(
+        /(href|src|content)="\.\/(css|images|p5\.min\.js|favicon\.png)/gu,
+        '$1="/$2'
+      )
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
+  const isWebRelease = mode === 'web-release'
   const isWebCarrier =
-    mode === 'web' || mode === 'web-release' || process.env.NIMI_APP_CARRIER === 'web'
+    mode === 'web' || isWebRelease || process.env.NIMI_APP_CARRIER === 'web'
   const outDir = path.resolve(repoRoot, isWebCarrier ? 'dist-web' : 'dist/renderer')
+  const releaseVersion = process.env.NIMI_WEB_VERSION?.trim() || readPackageVersion()
+  const assetPrefix = isWebRelease ? `_releases/${releaseVersion}/assets` : 'assets'
 
   return {
-    base: './',
+    base: isWebRelease ? '/' : './',
     define: {
       'process.env': {},
       global: 'globalThis',
@@ -37,9 +74,11 @@ export default defineConfig(({ mode }) => {
     plugins: [
       nimiAppVitePlugin({
         root: repoRoot,
+        ...(isWebRelease ? { release: true } : {}),
         ...(isWebCarrier ? { env: { NIMI_APP_CARRIER: 'web' } } : {}),
       }),
-      stripLegacyPublicBundlesPlugin(outDir),
+      normalizeHostedWebPublicPathsPlugin(isWebRelease),
+      stripLegacyPublicBundlesPlugin(),
     ],
     server: {
       host: '127.0.0.1',
@@ -49,7 +88,21 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir,
       emptyOutDir: true,
+      minify: true,
+      sourcemap: false,
+      assetsDir: assetPrefix,
       chunkSizeWarningLimit: 1200,
+      ...(isWebRelease
+        ? {
+            rollupOptions: {
+              output: {
+                entryFileNames: `${assetPrefix}/[name]-[hash].js`,
+                chunkFileNames: `${assetPrefix}/[name]-[hash].js`,
+                assetFileNames: `${assetPrefix}/[name]-[hash][extname]`,
+              },
+            },
+          }
+        : {}),
     },
     test: {
       globals: true,

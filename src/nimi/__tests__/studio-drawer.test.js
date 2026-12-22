@@ -132,12 +132,13 @@ describe('Nimi AI Visual Patch Studio Drawer', () => {
     expect(libBanner.textContent).toBe('')
   })
 
-  it('checks synth slot readiness through official isNimiSlotReady helper', () => {
+  it('checks synth slot readiness through official isNimiSlotReady helper (0.27 ready flag contract)', () => {
     expect(isSynthSlotReady(null)).toBe(false)
     expect(isSynthSlotReady({ getSlotState: () => null })).toBe(false)
     expect(isSynthSlotReady({ getSlotState: () => ({ slotId: 'synth', posture: 'unconfigured', ready: false }) })).toBe(false)
+    expect(isSynthSlotReady({ getSlotState: () => ({ slotId: 'synth', posture: 'cloud-configured' }) })).toBe(false)
     expect(isSynthSlotReady({ getSlotState: () => ({ slotId: 'synth', posture: 'local-configured', ready: true }) })).toBe(true)
-    expect(isSynthSlotReady({ getSlotState: () => ({ slotId: 'synth', posture: 'cloud-configured' }) })).toBe(true)
+    expect(isSynthSlotReady({ getSlotState: () => ({ slotId: 'synth', posture: 'cloud-configured', ready: true }) })).toBe(true)
   })
 
   it('isolates keyboard shortcuts (including Ctrl+Shift+Enter) inside the AI drawer from Hydra', () => {
@@ -273,9 +274,66 @@ describe('Nimi AI Visual Patch Studio Drawer', () => {
 
     aiBtn.click()
     libBtn.click()
+    const micBtn = el.querySelector('#mic-input-icon')
+    const camBtn = el.querySelector('#cam-input-icon')
+    expect(micBtn).not.toBeNull()
+    expect(camBtn).not.toBeNull()
+    micBtn.click()
+    camBtn.click()
     expect(events).toEqual([
       ['nimi: toggle drawer', 'ai'],
       ['nimi: toggle drawer', 'library'],
+      ['media: toggle microphone', expect.any(Event)],
+      ['media: toggle camera', expect.any(Event)],
     ])
+  })
+
+  it('preserves the active editor sketch when AI generation is cancelled or disconnected', async () => {
+    const applied = vi.fn()
+    const loaded = vi.fn()
+    emitter.on('editor: apply and run code', applied)
+    emitter.on('editor: load code', loaded)
+
+    let releaseStream
+    const hangingStream = {
+      cancel: vi.fn(async () => {
+        releaseStream?.()
+      }),
+      async *[Symbol.asyncIterator]() {
+        await new Promise((resolve) => {
+          releaseStream = resolve
+        })
+      },
+    }
+
+    const scopeAbort = new AbortController()
+    setRequireRuntimeOverride(async () => ({
+      ok: true,
+      scope: {
+        viewKey: 'user-1',
+        signal: scopeAbort.signal,
+        client: { ai: { text: { streamTurn: async () => hangingStream } } },
+      },
+    }))
+
+    emitter.emit('nimi: drawer-state', { open: true, tab: 'ai' })
+    container.querySelector('#nimi-hydra-prompt').value = 'warm sunset pulse'
+    container.querySelector('[data-nimi-action="run-ai"]').click()
+
+    await vi.waitFor(() => {
+      const cancelBtn = container.querySelector('[data-nimi-action="cancel-ai"]')
+      expect(cancelBtn.style.display).not.toBe('none')
+    })
+
+    container.querySelector('[data-nimi-action="cancel-ai"]').click()
+
+    await vi.waitFor(() => {
+      expect(container.querySelector('[data-nimi-action="run-ai"]').disabled).toBe(false)
+    })
+
+    // Active editor sketch was never overwritten or cleared
+    expect(applied).not.toHaveBeenCalled()
+    expect(loaded).not.toHaveBeenCalled()
+    expect(state.editor.editor.getValue()).toBe('osc(10, 0.1, 1.2).out()')
   })
 })

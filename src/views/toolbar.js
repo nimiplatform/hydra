@@ -33,7 +33,12 @@ export default function toolbar(state, emit) {
 
   const aiActive = state.nimiDrawerOpen && state.nimiDrawerTab === 'ai'
   const libraryActive = state.nimiDrawerOpen && state.nimiDrawerTab === 'library'
+  const micActive = state.audioInputMode === 'microphone'
+  const camActive = Boolean(state.cameraEnabled)
   const isZh = String(state.translation.selectedLanguage || '').toLowerCase().startsWith('zh')
+
+  const micTitle = micActive ? t('toolbar.mic-active') : t('toolbar.mic-synthetic')
+  const camTitle = camActive ? t('toolbar.cam-active') : t('toolbar.cam-off')
 
   return html`<div id="toolbar-container">
     <button
@@ -60,6 +65,18 @@ export default function toolbar(state, emit) {
     </button>
     ${icon('run', `fa-play-circle ${hidden}`, t('toolbar.run'), 'editor: eval all')}
     ${icon('clear', `fa fa-trash ${hidden}`, t('toolbar.clear'), 'clear all')}
+    ${icon(
+      'mic-input',
+      `${micActive ? 'fa-microphone icon-media-active' : 'fa-microphone-slash'} ${hidden}`,
+      micTitle,
+      'media: toggle microphone'
+    )}
+    ${icon(
+      'cam-input',
+      `${camActive ? 'fa-video icon-media-active' : 'fa-video-slash'} ${hidden}`,
+      camTitle,
+      'media: toggle camera'
+    )}
     ${icon('screencap', `fa-camera ${hidden}`, t('toolbar.screencap'), 'screencap')}
     ${toggleExtensions}
     ${icon('shuffle', 'fa-random', t('toolbar.shuffle'), 'gallery:showExample')}

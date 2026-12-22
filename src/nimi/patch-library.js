@@ -192,10 +192,57 @@ export async function writeRemotePatchLibrary(storage, patches, revision = 1) {
   }
 }
 
+const REVOCATION_REASON_CODES = new Set([
+  'RUNTIME_CLIENT_SOURCE_PAUSED',
+  'RUNTIME_CLIENT_NOT_ADMITTED',
+  'SOURCE_NOT_ALLOWED',
+  'RUNTIME_CLIENT_CONTEXT_INVALID',
+  'PRIMARY_RUNTIME_BINDING_CHANGED',
+  'RUNTIME_CLIENT_SOURCE_CHANGED',
+])
+
 function resolveAccountLabel(snapshot) {
   if (!snapshot) return null
   if (snapshot.identity?.status === 'signed-in' && snapshot.identity.user) {
     return snapshot.identity.user.displayName || snapshot.identity.user.handle || null
+  }
+  return null
+}
+
+function resolveIdentityViewKey(snapshot) {
+  if (snapshot?.identity?.status !== 'signed-in') return null
+  return typeof snapshot.identity.viewKey === 'string' && snapshot.identity.viewKey
+    ? snapshot.identity.viewKey
+    : null
+}
+
+function isSnapshotRevoked(snapshot) {
+  if (!snapshot) return false
+  if (snapshot.pendingRevocation === true) return true
+  const reasonCode = snapshot.issue?.reasonCode
+  return typeof reasonCode === 'string' && REVOCATION_REASON_CODES.has(reasonCode)
+}
+
+/**
+ * Resolves the canonical `@nimiplatform/app-shell@0.27.0` viewKey using strict precedence:
+ * `explicitViewKey ?? matchingWebViewViewKey ?? scope?.viewKey ?? null`.
+ * Never prefers `scope.viewKey` over a matching `webView.viewKey`, and never falls back to
+ * `snapshot.identity.viewKey`.
+ */
+export function resolveViewKey(explicitViewKey, snapshot, scope) {
+  if (typeof explicitViewKey === 'string' && explicitViewKey) {
+    return explicitViewKey
+  }
+  const webView = snapshot?.webView ?? null
+  const webViewKey =
+    typeof webView?.viewKey === 'string' && webView.viewKey ? webView.viewKey : null
+  const matchingWebViewViewKey =
+    webViewKey && (!scope || !webView?.scope || webView.scope === scope) ? webViewKey : null
+  if (matchingWebViewViewKey) {
+    return matchingWebViewViewKey
+  }
+  if (typeof scope?.viewKey === 'string' && scope.viewKey) {
+    return scope.viewKey
   }
   return null
 }
@@ -206,6 +253,8 @@ export function createPatchLibraryController() {
   let attachedShell = null
   let activeScope = null
   let activeViewKey = null
+  let activeIdentityViewKey = null
+  let activeHasWebView = false
   let hydrationEpoch = 0
 
   let state = {
@@ -256,11 +305,30 @@ export function createPatchLibraryController() {
     }
   }
 
+  function hasAuthenticatedOrResidualState() {
+    return Boolean(
+      state.connected ||
+        state.syncState !== 'guest-local' ||
+        state.pcPatches.length > 0 ||
+        state.viewKey !== null ||
+        state.accountLabel !== null ||
+        state.lastError !== null ||
+        state.revision !== 0 ||
+        state.lastConfirmedAt !== null ||
+        activeScope !== null ||
+        activeViewKey !== null ||
+        activeIdentityViewKey !== null ||
+        activeHasWebView
+    )
+  }
+
   function clearAuthenticatedState({ reasonError = null } = {}) {
     hydrationEpoch += 1
     abortAllSynthStreams()
     activeScope = null
     activeViewKey = null
+    activeIdentityViewKey = null
+    activeHasWebView = false
     setState({
       connected: false,
       syncState: 'guest-local',
@@ -273,30 +341,56 @@ export function createPatchLibraryController() {
     })
   }
 
-  async function hydrateConnectedScope(scope, snapshot) {
+  async function hydrateConnectedScope(scope, snapshot, explicitViewKey) {
     if (!scope || !scope.client?.storage) {
       suspendLiveScope()
       return
     }
 
     const epoch = ++hydrationEpoch
-    const viewKey = scope.viewKey || snapshot?.webView?.viewKey || 'connected'
+    const viewKey = resolveViewKey(explicitViewKey, snapshot, scope)
     const previousViewKey = activeViewKey
-    if (previousViewKey && previousViewKey !== viewKey) {
+    const nextIdentityViewKey = resolveIdentityViewKey(snapshot)
+    const identityChanged = Boolean(
+      activeIdentityViewKey &&
+        nextIdentityViewKey &&
+        activeIdentityViewKey !== nextIdentityViewKey
+    )
+    const viewChanged =
+      Boolean(previousViewKey && viewKey && previousViewKey !== viewKey) || identityChanged
+    if (viewChanged) {
       // Account / view switched: immediately cancel streams and drop prior account patches.
       abortAllSynthStreams()
     }
 
     activeScope = scope
     activeViewKey = viewKey
+    if (nextIdentityViewKey) {
+      activeIdentityViewKey = nextIdentityViewKey
+    } else if (viewChanged) {
+      activeIdentityViewKey = null
+    }
+    if (snapshot && Object.prototype.hasOwnProperty.call(snapshot, 'webView')) {
+      activeHasWebView = Boolean(snapshot.webView?.viewKey)
+    } else if (viewChanged) {
+      activeHasWebView = false
+    }
+
+    const sameRetainedView =
+      !identityChanged && viewKey !== null && previousViewKey === viewKey
+
+    const nextAccountLabel =
+      resolveAccountLabel(snapshot) ?? (sameRetainedView ? state.accountLabel : null)
 
     setState({
       connected: true,
       syncState: 'hydrating',
-      accountLabel: resolveAccountLabel(snapshot),
+      accountLabel: nextAccountLabel,
       viewKey,
+      revision: sameRetainedView ? state.revision : 0,
+      lastConfirmedAt: sameRetainedView ? state.lastConfirmedAt : null,
       lastError: null,
-      pcPatches: previousViewKey === viewKey ? state.pcPatches : [],
+      pcPatches: sameRetainedView ? state.pcPatches : [],
     })
 
     try {
@@ -310,7 +404,7 @@ export function createPatchLibraryController() {
       setState({
         connected: true,
         syncState: 'confirmed',
-        accountLabel: resolveAccountLabel(snapshot),
+        accountLabel: resolveAccountLabel(attachedShell?.snapshot ?? snapshot) ?? nextAccountLabel,
         viewKey,
         revision: remote.revision,
         lastConfirmedAt: remote.updatedAt,
@@ -332,15 +426,40 @@ export function createPatchLibraryController() {
     const detail = event?.detail || {}
     const hasExplicitScope = Object.prototype.hasOwnProperty.call(detail, 'scope')
     const nextScope = hasExplicitScope ? detail.scope : (attachedShell?.scope ?? null)
+    const hasExplicitViewKey = Object.prototype.hasOwnProperty.call(detail, 'viewKey')
+    const detailViewKey = hasExplicitViewKey ? detail.viewKey : undefined
+    const shellSnapshot = attachedShell?.snapshot ?? null
     if (!nextScope) {
+      const resolvedDisconnectedViewKey = hasExplicitViewKey
+        ? typeof detailViewKey === 'string' && detailViewKey
+          ? detailViewKey
+          : null
+        : resolveViewKey(undefined, shellSnapshot, null)
+      const sameRetainedView = hasExplicitViewKey
+        ? Boolean(resolvedDisconnectedViewKey) &&
+          (!activeViewKey || resolvedDisconnectedViewKey === activeViewKey)
+        : !resolvedDisconnectedViewKey ||
+          !activeViewKey ||
+          resolvedDisconnectedViewKey === activeViewKey
+      const nextIdentityViewKey = resolveIdentityViewKey(shellSnapshot)
+      const identityChanged = Boolean(
+        activeIdentityViewKey &&
+          nextIdentityViewKey &&
+          activeIdentityViewKey !== nextIdentityViewKey
+      )
       const explicitClearReason =
         detail.reason === 'signed-out' ||
         detail.reason === 'revoked' ||
-        detail.reason === 'manual-disconnect'
+        detail.reason === 'manual-disconnect' ||
+        detail.reason === 'session-changed'
       const isTransientRetained =
-        detail.retained === true ||
-        detail.reason === 'transient-disconnect' ||
-        (detail.retained !== false && !explicitClearReason)
+        sameRetainedView &&
+        !identityChanged &&
+        !isSnapshotRevoked(shellSnapshot) &&
+        shellSnapshot?.identity?.status !== 'signed-out' &&
+        !explicitClearReason &&
+        detail.retained !== false &&
+        (detail.retained === true || detail.reason === 'transient-disconnect')
       if (isTransientRetained) {
         suspendLiveScope()
         return
@@ -348,17 +467,54 @@ export function createPatchLibraryController() {
       clearAuthenticatedState()
       return
     }
-    void hydrateConnectedScope(nextScope, attachedShell?.snapshot ?? null)
+    void hydrateConnectedScope(nextScope, shellSnapshot, detailViewKey)
   }
 
   function handleStateChange(event) {
     const snapshot = event?.detail?.snapshot ?? attachedShell?.snapshot ?? null
     if (!snapshot) return
+
+    // Check revocation (pendingRevocation & app-shell revocation reason codes) BEFORE explicit signed-out.
+    if (isSnapshotRevoked(snapshot)) {
+      if (hasAuthenticatedOrResidualState()) {
+        clearAuthenticatedState()
+      }
+      return
+    }
+
+    const explicitSignedOut =
+      snapshot.identity?.status === 'signed-out' ||
+      snapshot.runtime?.reason === 'signed-out'
+    if (explicitSignedOut) {
+      if (hasAuthenticatedOrResidualState()) {
+        clearAuthenticatedState()
+      }
+      return
+    }
+
     const nextScope =
-      snapshot.runtime?.status === 'connected' ? snapshot.runtime.scope : null
+      snapshot.runtime?.status === 'connected'
+        ? snapshot.runtime.scope
+        : (snapshot.webView?.scope ?? null)
+    const snapshotViewKey = resolveViewKey(undefined, snapshot, nextScope)
+    const nextIdentityViewKey = resolveIdentityViewKey(snapshot)
+    const identityChanged = Boolean(
+      activeIdentityViewKey &&
+        nextIdentityViewKey &&
+        activeIdentityViewKey !== nextIdentityViewKey
+    )
+
     if (!nextScope) {
-      if (snapshot.pendingRevocation === true || snapshot.identity?.status === 'signed-out') {
-        if (state.connected || state.pcPatches.length > 0 || state.viewKey) {
+      const viewChanged =
+        Boolean(activeViewKey) &&
+        ((activeHasWebView && snapshot.webView === null) ||
+          (snapshotViewKey !== null && snapshotViewKey !== activeViewKey))
+      const shouldClear =
+        snapshot.runtime?.reason === 'manual-disconnect' ||
+        identityChanged ||
+        viewChanged
+      if (shouldClear) {
+        if (hasAuthenticatedOrResidualState()) {
           clearAuthenticatedState()
         }
       } else if (state.connected || activeScope) {
@@ -366,12 +522,27 @@ export function createPatchLibraryController() {
       }
       return
     }
-    if (nextScope !== activeScope) {
+
+    if (nextScope !== activeScope || identityChanged) {
       void hydrateConnectedScope(nextScope, snapshot)
     } else {
+      if (nextIdentityViewKey) {
+        activeIdentityViewKey = nextIdentityViewKey
+      }
+      if (Object.prototype.hasOwnProperty.call(snapshot, 'webView')) {
+        activeHasWebView = Boolean(snapshot.webView?.viewKey)
+      }
+      const patch = {}
       const nextLabel = resolveAccountLabel(snapshot)
       if (nextLabel !== state.accountLabel) {
-        setState({ accountLabel: nextLabel })
+        patch.accountLabel = nextLabel
+      }
+      if (snapshotViewKey && snapshotViewKey !== activeViewKey) {
+        activeViewKey = snapshotViewKey
+        patch.viewKey = snapshotViewKey
+      }
+      if (Object.keys(patch).length > 0) {
+        setState(patch)
       }
     }
   }
@@ -526,6 +697,43 @@ export function createPatchLibraryController() {
     return { status: 'connected', patches: state.pcPatches }
   }
 
+  function prepareStorageMutation(scope) {
+    const snapshot = attachedShell?.snapshot ?? null
+    const nextViewKey = resolveViewKey(undefined, snapshot, scope)
+    const nextIdentityViewKey = resolveIdentityViewKey(snapshot)
+    const identityChanged = Boolean(
+      activeIdentityViewKey &&
+        nextIdentityViewKey &&
+        activeIdentityViewKey !== nextIdentityViewKey
+    )
+    const viewChanged =
+      Boolean(activeViewKey && nextViewKey && activeViewKey !== nextViewKey) || identityChanged
+    if (viewChanged) {
+      abortAllSynthStreams()
+      activeViewKey = nextViewKey
+      activeIdentityViewKey = nextIdentityViewKey
+      if (snapshot && Object.prototype.hasOwnProperty.call(snapshot, 'webView')) {
+        activeHasWebView = Boolean(snapshot.webView?.viewKey)
+      } else {
+        activeHasWebView = false
+      }
+    }
+    setState({
+      syncState: 'saving',
+      lastError: null,
+      ...(viewChanged
+        ? {
+            accountLabel: resolveAccountLabel(snapshot),
+            viewKey: nextViewKey,
+            revision: 0,
+            lastConfirmedAt: null,
+            pcPatches: [],
+          }
+        : {}),
+    })
+    return { snapshot, nextViewKey, nextIdentityViewKey, viewChanged }
+  }
+
   async function savePcPatch({ id, name, code }) {
     const cleanCode = String(code || '').trim()
     if (!cleanCode) {
@@ -536,21 +744,27 @@ export function createPatchLibraryController() {
     if (!res.ok) return res
 
     const { scope } = res
+    const { snapshot, nextViewKey, nextIdentityViewKey, viewChanged } =
+      prepareStorageMutation(scope)
     const cleanName = String(name || '').trim() || 'Hydra Patch'
     const now = new Date().toISOString()
 
-    setState({ syncState: 'saving', lastError: null })
-
     try {
       // Read latest remote patches first if we haven't hydrated this scope yet
-      let basePatches = state.pcPatches
-      let baseRevision = state.revision
-      if (activeScope !== scope || !state.connected) {
+      let basePatches = viewChanged ? [] : state.pcPatches
+      let baseRevision = viewChanged ? 0 : state.revision
+      if (activeScope !== scope || !state.connected || viewChanged) {
         const remote = await readRemotePatchLibrary(scope.client.storage)
         basePatches = remote.patches
         baseRevision = remote.revision
         activeScope = scope
-        activeViewKey = scope.viewKey || 'connected'
+        activeViewKey = nextViewKey
+        if (nextIdentityViewKey) {
+          activeIdentityViewKey = nextIdentityViewKey
+        }
+        if (snapshot && Object.prototype.hasOwnProperty.call(snapshot, 'webView')) {
+          activeHasWebView = Boolean(snapshot.webView?.viewKey)
+        }
       }
 
       const existingIndex = id ? basePatches.findIndex((p) => p.id === id) : -1
@@ -581,10 +795,14 @@ export function createPatchLibraryController() {
         baseRevision + 1
       )
 
+      activeViewKey = nextViewKey
       setState({
         connected: true,
         syncState: 'confirmed',
-        viewKey: scope.viewKey || state.viewKey,
+        accountLabel:
+          resolveAccountLabel(attachedShell?.snapshot ?? snapshot) ??
+          (viewChanged ? null : state.accountLabel),
+        viewKey: nextViewKey,
         revision: written.revision,
         lastConfirmedAt: written.updatedAt,
         lastError: null,
@@ -604,17 +822,24 @@ export function createPatchLibraryController() {
     if (!res.ok) return res
 
     const { scope } = res
-    setState({ syncState: 'saving', lastError: null })
+    const { snapshot, nextViewKey, nextIdentityViewKey, viewChanged } =
+      prepareStorageMutation(scope)
 
     try {
-      let basePatches = state.pcPatches
-      let baseRevision = state.revision
-      if (activeScope !== scope || !state.connected) {
+      let basePatches = viewChanged ? [] : state.pcPatches
+      let baseRevision = viewChanged ? 0 : state.revision
+      if (activeScope !== scope || !state.connected || viewChanged) {
         const remote = await readRemotePatchLibrary(scope.client.storage)
         basePatches = remote.patches
         baseRevision = remote.revision
         activeScope = scope
-        activeViewKey = scope.viewKey || 'connected'
+        activeViewKey = nextViewKey
+        if (nextIdentityViewKey) {
+          activeIdentityViewKey = nextIdentityViewKey
+        }
+        if (snapshot && Object.prototype.hasOwnProperty.call(snapshot, 'webView')) {
+          activeHasWebView = Boolean(snapshot.webView?.viewKey)
+        }
       }
 
       const nextPatches = basePatches.filter((p) => p.id !== id)
@@ -623,10 +848,14 @@ export function createPatchLibraryController() {
         nextPatches,
         baseRevision + 1
       )
+      activeViewKey = nextViewKey
       setState({
         connected: true,
         syncState: 'confirmed',
-        viewKey: scope.viewKey || state.viewKey,
+        accountLabel:
+          resolveAccountLabel(attachedShell?.snapshot ?? snapshot) ??
+          (viewChanged ? null : state.accountLabel),
+        viewKey: nextViewKey,
         revision: written.revision,
         lastConfirmedAt: written.updatedAt,
         lastError: null,

@@ -8,6 +8,8 @@ export default function store(state, emitter) {
   state.isError = false
   state.nimiDrawerOpen = false
   state.nimiDrawerTab = 'ai'
+  state.audioInputMode = 'synthetic'
+  state.cameraEnabled = false
 
   // if backend gallery endpoint supplied, then enable gallery functionality
   const SERVER_URL = import.meta.env.VITE_SERVER_URL
@@ -54,11 +56,63 @@ export default function store(state, emitter) {
 
   function clearAll() {
     const editor = state.editor.editor
+    if (state.cameraEnabled) {
+      state.hydra?.disableCamera?.()
+      state.cameraEnabled = false
+    }
     if (typeof hush === 'function') hush()
     if (typeof window !== 'undefined') window.speed = 1
     emitter.emit('gallery: clear')
     editor.clear()
   }
+
+  emitter.on('media: toggle microphone', async () => {
+    if (!state.hydra) return
+    if (state.audioInputMode === 'microphone') {
+      state.hydra.disableMicrophone()
+      state.audioInputMode = 'synthetic'
+      state.errorMessage = ''
+      state.isError = false
+      emitter.emit('render')
+      return
+    }
+    try {
+      await state.hydra.enableMicrophone()
+      state.audioInputMode = 'microphone'
+      state.errorMessage = ''
+      state.isError = false
+      emitter.emit('render')
+    } catch (err) {
+      state.audioInputMode = 'synthetic'
+      state.errorMessage = err instanceof Error ? err.message : String(err)
+      state.isError = true
+      emitter.emit('render')
+    }
+  })
+
+  emitter.on('media: toggle camera', async () => {
+    if (!state.hydra) return
+    if (state.cameraEnabled) {
+      state.hydra.disableCamera()
+      state.cameraEnabled = false
+      state.errorMessage = ''
+      state.isError = false
+      emitter.emit('render')
+      return
+    }
+    try {
+      await state.hydra.enableCamera(0)
+      state.cameraEnabled = true
+      state.errorMessage = ''
+      state.isError = false
+      emitter.emit('render')
+    } catch (err) {
+      state.cameraEnabled = false
+      state.errorMessage = err instanceof Error ? err.message : String(err)
+      state.isError = true
+      emitter.emit('render')
+    }
+  })
 
   emitter.on('clear all', () => {
     clearAll()

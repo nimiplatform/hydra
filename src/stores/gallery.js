@@ -3,6 +3,10 @@ import examples from './examples.json'
 
 const license = `// licensed with CC BY-NC-SA 4.0 https://creativecommons.org/licenses/by-nc-sa/4.0/`
 
+export function requiresMediaDevicePermission(code) {
+  return /\b(?:initCam|initScreen)\s*\(|\bnavigator\.mediaDevices\b/i.test(String(code || ''))
+}
+
 function safeHistoryUpdate(method, newurl) {
   try {
     if (typeof window !== 'undefined' && window.history && typeof window.history[method] === 'function') {
@@ -25,6 +29,13 @@ export default class Gallery {
     this.serverURL = this.state.serverURL === null ? '' : this.state.serverURL
 
     this.examples = examples
+    this.defaultExamples = examples.filter((sketch) => {
+      try {
+        return !requiresMediaDevicePermission(this.decodeBase64(sketch.code))
+      } catch {
+        return false
+      }
+    })
     this.setSketchFromURL(window.location.search, callback)
     window.addEventListener('popstate', () => {
       this.setSketchFromURL(window.location.search, callback)
@@ -144,13 +155,14 @@ ${code}
   }
 
   setRandomSketch() {
-    if (this.examples.length > 0) {
-      let index = Math.floor(Math.random() * this.examples.length)
-      while (index === this.exampleIndex && this.examples.length > 1) {
-        index = Math.floor(Math.random() * this.examples.length)
+    const pool = this.defaultExamples.length > 0 ? this.defaultExamples : []
+    if (pool.length > 0) {
+      let index = Math.floor(Math.random() * pool.length)
+      while (index === this.exampleIndex && pool.length > 1) {
+        index = Math.floor(Math.random() * pool.length)
       }
       this.exampleIndex = index
-      this.setSketch(this.examples[index])
+      this.setSketch(pool[index])
     } else {
       let startString = 'osc(' + 2 + Math.floor(Math.pow(10, Math.random() * 2)) + ')'
       startString +=

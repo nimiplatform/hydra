@@ -919,7 +919,12 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
     },
   })
 
+  let lastAccountViewKey = librarySnapshot.viewKey
   const unsubscribeLibrary = library.subscribe((snapshot) => {
+    if (lastAccountViewKey !== null && snapshot.viewKey !== lastAccountViewKey) {
+      libraryStatus = { kind: 'hidden', text: '' }
+    }
+    lastAccountViewKey = snapshot.viewKey
     librarySnapshot = snapshot
     renderUI()
   })
