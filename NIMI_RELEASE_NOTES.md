@@ -1,3 +1,5 @@
-# Hydra Video Synth 1.5.3 for Nimi
+# Hydra Video Synth 1.5.4 for Nimi
 
-The Web editor loads its styles, fonts and sketch library together. A temporary Desktop connection loss keeps the current patch list available for reconnection.
+When live preview cannot start, the desktop editor still opens your sketch. Switch examples, edit and save code, or manage patches. Running code and capturing images remain unavailable in Nimi Home 0.4.0. Open [Hydra Web](https://hydra.nimi.xyz/) and paste your code to preview it. Opening the link sends no code or drafts.
+
+实时预览启动失败时，桌面版仍会打开补丁。你可以切换示例、编辑和保存代码、管理补丁。Nimi Home 0.4.0 中仍无法运行代码或截图。如需预览，请打开 [Hydra 网页版](https://hydra.nimi.xyz/) 并手动粘贴代码。打开链接不会发送代码或草稿。

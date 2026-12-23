@@ -1,5 +1,6 @@
 export default function editorStore(state, emitter) {
   emitter.on('editor: randomize', function (evt) {
+    if (state.previewUnavailable) return
     const editor = state.editor.editor
     if (evt && evt.shiftKey) {
       editor.mutator.doUndo()
@@ -27,6 +28,7 @@ export default function editorStore(state, emitter) {
   })
 
   emitter.on('editor: apply and run code', (code) => {
+    if (state.previewUnavailable) return
     const editor = state.editor?.editor
     if (!editor) return
     editor.setValue(code)
@@ -45,11 +47,20 @@ export default function editorStore(state, emitter) {
     editor.setValue(code)
   })
 
+  // Reading the current line/block also flashes the selected code in CodeMirror.
+  emitter.on('editor: eval line', () => {
+    emitter.emit('repl: eval', state.previewUnavailable ? '' : state.editor.editor.getLine())
+  })
+
+  emitter.on('editor: eval block', () => {
+    emitter.emit('repl: eval', state.previewUnavailable ? '' : state.editor.editor.getCurrentBlock().text)
+  })
+
   emitter.on('editor: eval all', function () {
     const editor = state.editor.editor
     const code = editor.getValue()
     emitter.emit('repl: eval', code, (_string, err) => {
-      editor.flashCode()
+      if (!state.previewUnavailable) editor.flashCode()
       if (!err) emitter.emit('gallery: save to URL', code)
     })
   })

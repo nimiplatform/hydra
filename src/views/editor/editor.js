@@ -34,16 +34,7 @@ export default class Editor extends EventEmitter {
 
     // }
     Object.entries(keymaps).forEach(([key, e]) => extraKeys[key] = () => {
-      if(e == 'editor: eval block') {
-        this.emit('repl: eval', this.getCurrentBlock().text)
-      } else if (e == 'editor: eval line') {
-        this.emit('repl: eval', this.getLine())
-      // } else if (e == 'editor: eval all') {
-      //   const code = this.cm.getValue()
-      //   this.flashCode()
-      //   this.emit('repl: eval', code)
-      //   this.emit('gallery: save to URL', code)
-      } else if (e == 'editor:toggleComment') {
+      if (e == 'editor:toggleComment') {
         this.cm.toggleComment()
       // } else if (e == 'gallery:saveToURL') {
         this.emit(e, this)

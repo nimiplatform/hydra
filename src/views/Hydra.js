@@ -16,7 +16,19 @@ export default class HydraCanvas extends Component {
   }
 
   load(element) {
-    const { hydra, audio, resize } = startSynth(element.querySelector('canvas'))
+    const canvas = element.querySelector('canvas')
+    let synth
+    try {
+      synth = startSynth(canvas)
+    } catch (error) {
+      // Keep Choo's remaining load hooks (including CodeMirror) running.
+      console.warn('Hydra preview failed to start', error)
+      this.state.previewUnavailable = true
+      this.emit('render')
+      return
+    }
+    this.state.previewUnavailable = false
+    const { hydra, audio, resize } = synth
     this.hydra = hydra
     this.audio = audio
     this._handleResize = resize

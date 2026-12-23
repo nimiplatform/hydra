@@ -171,7 +171,8 @@ describe('Nimi AI Visual Patch Studio Drawer', () => {
     }
   })
 
-  it('generates a Hydra patch from natural language and triggers Apply & Run Live / Insert', async () => {
+  it.each([false, true])('offers only valid AI and library actions with preview unavailable = %s', async (previewUnavailable) => {
+    state.previewUnavailable = previewUnavailable
     const stream = {
       cancel: vi.fn(async () => {}),
       async *[Symbol.asyncIterator]() {
@@ -195,6 +196,8 @@ describe('Nimi AI Visual Patch Studio Drawer', () => {
 
     const appliedCodes = []
     const insertedCodes = []
+    const loadedCodes = []
+    emitter.on('editor: load code', (code) => loadedCodes.push(code))
     emitter.on('editor: apply and run code', (code) => appliedCodes.push(code))
     emitter.on('editor: insert code', (code) => insertedCodes.push(code))
 
@@ -206,11 +209,27 @@ describe('Nimi AI Visual Patch Studio Drawer', () => {
       expect(pre.textContent).toBe('osc(24, 0.08, 1.4).kaleid(5).out()')
     })
 
-    container.querySelector('[data-nimi-action="apply-run-live"]').click()
-    expect(appliedCodes).toEqual(['osc(24, 0.08, 1.4).kaleid(5).out()'])
+    const apply = container.querySelector('[data-nimi-action="apply-run-live"]')
+    expect(apply.textContent).toBe(previewUnavailable ? 'Replace Editor Code' : 'Apply & Run Live')
+    const status = container.querySelector('[data-nimi-panel="ai"] .nimi-status-banner')
+    if (previewUnavailable) expect(status.textContent).toContain('preview is unavailable')
+    apply.click()
+    const generated = 'osc(24, 0.08, 1.4).kaleid(5).out()'
+    expect(appliedCodes).toEqual(previewUnavailable ? [] : [generated])
+    expect(loadedCodes).toEqual(previewUnavailable ? [generated] : [])
+    if (previewUnavailable) expect(status.textContent).toContain('did not run')
 
     container.querySelector('[data-nimi-action="insert-code"]').click()
-    expect(insertedCodes).toEqual(['osc(24, 0.08, 1.4).kaleid(5).out()'])
+    expect(insertedCodes).toEqual([generated])
+
+    emitter.emit('nimi: drawer-state', { open: true, tab: 'library' })
+    container.querySelector('[data-nimi-action="save-guest-patch"]').click()
+    const actions = container.querySelector('.nimi-patch-card-actions')
+    expect(actions.textContent.includes('Load & Run')).toBe(!previewUnavailable)
+    const load = Array.from(actions.querySelectorAll('button')).find(button => button.textContent === 'Load Code')
+    load.click()
+    expect(loadedCodes.at(-1)).toBe(state.editor.editor.getValue())
+    expect(appliedCodes).toEqual(previewUnavailable ? [] : [generated])
   })
 
   it('imports bundled hydra-synth, codemirror-minified addons, and Mutator cleanly', async () => {

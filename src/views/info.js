@@ -6,25 +6,23 @@ const link = (url) => `href=${url} target=_blank`
 
 
 
-const infoText = (t) => html`
+const infoText = (t, editorOnly) => html`
 <div class="modal-content">
 <h1>${t('info.title')}</h1>
 <h3>${t('info.subtitle')}</h3>
   <br> ///////////////////////////////////////////////////////////<br>
-  <h4>${t('info.description')}</h4>
+  <h4>${t(editorOnly ? 'toolbar.cannot-run' : 'info.description')}</h4>
 <h4>${t('info.get-started-title')}<ol>
-    <li>${t('info.get-started-list.0')}</li>
-    <li>${t('info.get-started-list.1')}</li>
-    <li>${t('info.get-started-list.2')}</li>
+    ${t(editorOnly ? 'info.edit-only-list' : 'info.get-started-list', { returnObjects: true }).map((text) => html`<li>${text}</li>`)}
   </ol>
 </h4>
 
 <p> ///////////////////////////////////////////////////////////<br><br><br>
   ${t('info.description-detailed')}
 </p>
-<p>${t('info.uses')}<ul>
+${editorOnly ? '' : html`<p>${t('info.uses')}<ul>
 ${t('info.uses-list', { returnObjects: true }).map((text) => html`<li>${text}</li>`)}
-</ul></p>
+</ul></p>`}
 
    <p class="align-right">${raw(t('info.author', { author: `href=https://ojack.xyz class=olivia target=_blank`}))}</p>
    <p>${raw(t('info.more-info', {
@@ -59,7 +57,7 @@ const header = html`<div></div>`
   ${state.showInfo && langArray.length > 1 ? html`<div style="display:flex;flex-wrap:wrap">${langArray.map(([key, val]) => html`
   <div class="language-select" onclick=${() => emit('set language', key)}>${val}</div>
   `)}</div>` : html`<div></div>`} 
-  ${infoText(t)}
+  ${infoText(t, state.previewUnavailable)}
   `
   const windowContent = !state.showExtensions ? { content: content, header: header } : extensionInfo(state, emit)
   return modalWindow(windowContent, state, emit)

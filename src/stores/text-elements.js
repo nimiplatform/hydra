@@ -10,6 +10,10 @@ export default {
         random: 'make random change',
         screencap: 'save PNG & JS snapshot (ctrl+shift+s)',
         'save-code': 'Save JS code (Ctrl+Shift+S)',
+        'clear-code': 'Clear code',
+        'cannot-run': 'Live preview is unavailable. Code cannot run here.',
+        'edit-only': 'You can still edit and save patches. To preview one, copy it into Hydra Web yourself.',
+        'open-web': 'Open Hydra Web without sending code',
         'preview-unavailable': 'Preview unavailable. Save your code and reload Hydra.',
         'preview-too-large': 'This patch is too large to preview. Try running a smaller block.',
         'mic-synthetic': 'Audio input: Built-in synthetic signal (click to enable live microphone)',
@@ -33,12 +37,17 @@ export default {
           'Change some numbers',
           'Type Ctrl + Shift + Enter',
         ],
+        'edit-only-list': [
+          'Edit the current patch or shuffle to another example.',
+          'Save a named draft in Patches, or press Ctrl+Shift+S to save a JavaScript file.',
+          'Open Hydra Web and paste your code there to run it. Opening the link leaves your draft here.',
+        ],
         'description-detailed':
           'Hydra is written in JavaScript and compiles to WebGL under the hood. The syntax is inspired by analog modular synthesis, in which chaining or patching a set of transformations together generates a visual result.',
         uses: 'Hydra can be used:',
         'uses-list': import.meta.env.MODE === 'web-release' ? [
           'Run a self-contained patch with Hydra, built-in audio signals (a.fft) and p5.js. Each run starts a fresh preview.',
-          'Save your code with Ctrl+Shift+S. Use Hydra on Desktop for PNG capture, microphone, camera and external scripts.',
+          'Save your code with Ctrl+Shift+S. This web preview has no PNG capture, microphone, camera or external scripts.',
         ] : [
           'to mix and add effects to camera feeds, screenshares, live streams, and videos',
           'to create generative and audio-reactive visuals, and share them online with others',
@@ -76,6 +85,10 @@ export default {
         random: '随机变异参数',
         screencap: '保存 PNG 画面与 JS 代码 (Ctrl+Shift+S)',
         'save-code': '保存 JS 代码 (Ctrl+Shift+S)',
+        'clear-code': '清空代码',
+        'cannot-run': '实时预览不可用，无法在这里运行代码。',
+        'edit-only': '仍可编辑和保存补丁。如需预览，请手动复制代码到 Hydra 网页版。',
+        'open-web': '打开 Hydra 网页版（不会发送代码）',
         'preview-unavailable': '预览暂不可用，请保存代码后重新加载 Hydra。',
         'preview-too-large': '补丁过大，无法预览。请尝试运行较小的代码块。',
         'mic-synthetic': '音频输入：内置合成信号（点击启用实时麦克风）',
@@ -99,12 +112,17 @@ export default {
           '修改编辑器中的任意数值',
           '按下 Ctrl + Shift + Enter 运行效果',
         ],
+        'edit-only-list': [
+          '编辑当前补丁，或切换随机示例。',
+          '在补丁库中为草稿命名并保存，或按 Ctrl+Shift+S 保存 JavaScript 文件。',
+          '打开 Hydra 网页版，手动粘贴代码后运行。打开链接时，草稿会留在这里。',
+        ],
         'description-detailed':
           'Hydra 基于 JavaScript 编写并在底层实时编译为 WebGL 着色器。其语法灵感来自模拟模块化视频合成器，通过串联振荡器、噪声、色彩与调制变换生成动态视觉画面。',
         uses: 'Hydra 可用于：',
         'uses-list': import.meta.env.MODE === 'web-release' ? [
           '使用 Hydra、内置音频信号（a.fft）和 p5.js 创作。每次运行都会重置预览，请选取可以独立执行的代码。',
-          '按 Ctrl+Shift+S 保存代码。如需 PNG 截图、麦克风、摄像头或外部脚本，请使用桌面版 Hydra。',
+          '按 Ctrl+Shift+S 保存代码。网页版预览不支持 PNG 截图、麦克风、摄像头或外部脚本。',
         ] : [
           '为摄像头、屏幕共享、视频流和本地视频添加实时特效',
           '创作生成艺术与音频响应视觉画面',

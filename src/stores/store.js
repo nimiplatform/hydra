@@ -23,6 +23,7 @@ export default function store(state, emitter) {
 
   emitter.on('load and eval code', (code, shouldUpdateURL = true) => {
     emitter.emit('editor: load code', code)
+    if (state.previewUnavailable) return
     emitter.emit('repl: eval', code)
     if (shouldUpdateURL) emitter.emit('gallery: save to URL', code)
   })
@@ -34,12 +35,14 @@ export default function store(state, emitter) {
       if (callback) callback(info.codeString, info.isError)
       emitter.emit('render')
     }
-    if (import.meta.env.MODE === 'web-release') state.hydra.preview(code, onResult)
+    if (state.previewUnavailable) {
+      onResult({ codeString: '', isError: true, errorMessage: state.translation.t('toolbar.cannot-run') })
+    } else if (import.meta.env.MODE === 'web-release') state.hydra.preview(code, onResult)
     else repl.eval(code, onResult)
   })
 
   emitter.on('screencap', () => {
-    if (typeof screencap === 'function') screencap()
+    if (!state.previewUnavailable && typeof screencap === 'function') screencap()
     const editor = state.editor?.editor
     if (!editor) return
     const text = editor.getValue()
@@ -58,6 +61,11 @@ export default function store(state, emitter) {
 
   function clearAll() {
     const editor = state.editor.editor
+    if (state.previewUnavailable) {
+      emitter.emit('gallery: clear')
+      editor.setValue('')
+      return
+    }
     if (state.cameraEnabled) {
       state.hydra?.disableCamera?.()
       state.cameraEnabled = false
@@ -73,7 +81,7 @@ export default function store(state, emitter) {
   }
 
   emitter.on('media: toggle microphone', async () => {
-    if (!state.hydra) return
+    if (!state.hydra || state.previewUnavailable) return
     if (state.audioInputMode === 'microphone') {
       state.hydra.disableMicrophone()
       state.audioInputMode = 'synthetic'
@@ -97,7 +105,7 @@ export default function store(state, emitter) {
   })
 
   emitter.on('media: toggle camera', async () => {
-    if (!state.hydra) return
+    if (!state.hydra || state.previewUnavailable) return
     if (state.cameraEnabled) {
       state.hydra.disableCamera()
       state.cameraEnabled = false
@@ -125,6 +133,7 @@ export default function store(state, emitter) {
   })
 
   emitter.on('ui: hide all', function () {
+    if (state.previewUnavailable) return
     state.showUI = !state.showUI
     emitter.emit('render')
   })

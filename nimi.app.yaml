@@ -8,10 +8,10 @@ carriers:
 locales:
   en:
     display_name: Hydra Video Synth
-    summary: Code moving visuals over a live WebGL canvas. Combine waves, noise and geometric shapes, then run the sketch again to see what each change does.
+    summary: Write and save visual sketches on Desktop or Web. In Hydra Web, run your code to see waves, noise and geometric shapes move together.
   zh:
     display_name: Hydra 视频合成器
-    summary: 在 WebGL 画布上用代码制作动态影像。组合波纹、噪声和几何图形，修改参数后重新运行，观察画面的变化。
+    summary: 在桌面版或网页版编写和保存视觉补丁。在 Hydra 网页版运行代码，观察波纹、噪声和几何图形如何组合成动态影像。
 surface_tone: dark
 access_mode: guest-preview
 public_slug: hydra
@@ -63,17 +63,17 @@ metadata:
       surface_tone: dark
     locales:
       en:
-        tagline: Write a few lines and watch the pattern move
+        tagline: Write a visual sketch and preview it on the Web
         highlights:
           - id: kaleidoscope-tip
-            title: Run a whole sketch
+            title: Run a whole sketch in Hydra Web
             description: Run related lines together so each part of your patch is available to the fresh preview.
             showcase_id: kaleidoscope
       zh:
-        tagline: 写几行代码，让图案动起来
+        tagline: 编写视觉补丁，在网页版预览动态效果
         highlights:
           - id: kaleidoscope-tip
-            title: 运行整段代码
+            title: 在 Hydra 网页版运行整段代码
             description: 把相互依赖的代码一起运行，让每次新建的预览都包含完整效果。
             showcase_id: kaleidoscope
     media:

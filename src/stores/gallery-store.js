@@ -46,7 +46,7 @@ export default function galleryStore(state, emitter) {
     const editor = state.editor.editor
     emitter.emit('clear all')
     sketches.setRandomSketch()
-    emitter.emit('repl: eval', sketches.code)
+    if (!state.previewUnavailable) emitter.emit('repl: eval', sketches.code)
     editor.setValue(sketches.code)
   })
 }

@@ -507,6 +507,8 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
         }
       })
 
+      if (!state.previewUnavailable) actions.append(runBtn)
+      actions.append(loadOnlyBtn)
       if (scopeKind === 'guest') {
         const saveToPcBtn = document.createElement('button')
         saveToPcBtn.type = 'button'
@@ -529,10 +531,9 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
             setLibraryStatus('error', res.message || (zh ? '保存失败。' : 'Save failed.'))
           }
         })
-        actions.append(runBtn, loadOnlyBtn, saveToPcBtn, delBtn)
-      } else {
-        actions.append(runBtn, loadOnlyBtn, delBtn)
+        actions.append(saveToPcBtn)
       }
+      actions.append(delBtn)
       card.append(top, snippet, actions)
       listEl.appendChild(card)
     }
@@ -623,7 +624,9 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
     if (showCodeOutput) {
       codePre.textContent = generatedCode
     }
-    applyRunBtn.textContent = zh ? '应用并实时运行' : 'Apply & Run Live'
+    applyRunBtn.textContent = state.previewUnavailable
+      ? zh ? '替换编辑器代码' : 'Replace Editor Code'
+      : zh ? '应用并实时运行' : 'Apply & Run Live'
     insertBtn.textContent = zh ? '插入到编辑器' : 'Insert'
     saveGeneratedBtn.textContent = zh ? '存到补丁库' : 'Save Patch'
     copyBtn.textContent = zh ? '复制' : 'Copy'
@@ -764,6 +767,10 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
                 ? '已生成代码（未检测到典型 Hydra 原语，建议运行前检查）。'
                 : 'Generated code ready (review before running — uncommon Hydra syntax detected).'
             )
+          } else if (state.previewUnavailable) {
+            setAiStatus('info', zh
+              ? '代码已生成，可插入编辑器或保存。这里无法运行代码。'
+              : 'Code ready to insert or save. Live preview is unavailable here.')
           } else {
             setAiStatus(
               'info',
@@ -828,8 +835,13 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
 
   applyRunBtn.addEventListener('click', () => {
     if (!generatedCode.trim()) return
-    applyCodeLive(generatedCode)
     const zh = getZh()
+    if (state.previewUnavailable) {
+      loadCodeIntoEditorOnly(generatedCode)
+      setAiStatus('info', zh ? '已替换编辑器代码，未运行。' : 'Editor code replaced. The patch did not run.')
+      return
+    }
+    applyCodeLive(generatedCode)
     setAiStatus('info', zh ? '已应用代码，请在画布上查看预览。' : 'Code applied. Check the preview on the canvas.')
   })
 

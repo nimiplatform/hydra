@@ -1,7 +1,7 @@
 {
   "name": "hydra-web-editor",
-  "version": "1.5.3",
-  "description": "Live-coding WebGL video synthesizer for Nimi Desktop and Web with AI Visual Patch Director and Nimi PC Patch Library.",
+  "version": "1.5.4",
+  "description": "Write and save Hydra sketches on Nimi Desktop and Web. Preview visuals in Hydra Web.",
   "type": "module",
   "main": "index.js",
   "packageManager": "pnpm@10.34.9",

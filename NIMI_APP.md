@@ -1,17 +1,23 @@
 # Hydra Video Synth
 
-Code moving visuals over a live WebGL canvas. Combine waves, noise and geometric shapes, then run the sketch again to see what each change does.
+Write visual sketches with waves, noise and geometric shapes. Start with a built-in example, change a few numbers and save your own version.
 
-## Try it in your browser without signing in
+## Edit on Desktop
 
-1. Try the starter sketch or replace it with `osc(16, 0.08, 1.5).out()`. Click **Run all code** or press **Ctrl+Shift+Enter**.
-2. Change the first number, run the sketch again and compare the stripes. Open **Patches** to keep a named local draft, or press **Ctrl+Shift+S** to save the JavaScript file.
+Open **Patches** and choose **Save Locally** to keep a named draft before switching examples. Press **Ctrl+Shift+S** to save the JavaScript file.
+
+In Nimi Home 0.4.0, the desktop editor cannot run code or preview visuals. You can still edit examples and manage patches. To see your sketch, open [Hydra Web](https://hydra.nimi.xyz/) and paste your code yourself. Opening the link sends no code or drafts.
+
+## Preview in your browser without signing in
+
+1. Paste your sketch or try `osc(16, 0.08, 1.5).out()`. Click **Run all code** or press **Ctrl+Shift+Enter**.
+2. Change the first number, run the sketch again and compare the stripes.
 
 ## Data and limits
 
 A WebGL-capable browser is required. Each run opens a fresh isolated preview, so run dependent lines together. This web edition has no live microphone or camera input.
 
-Guest drafts stay in this browser. Export your code before clearing site data. Saving to a Nimi PC or sending a sketch to a model requires a separate connection.
+Local drafts stay in the desktop editor or browser where you saved them. Export your code before clearing app or site data. Saving to a Nimi PC or sending a sketch to a model requires a separate connection.
 
 ## Help and source
 

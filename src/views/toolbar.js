@@ -2,6 +2,8 @@ import html from 'choo/html'
 
 export default function toolbar(state, emit) {
   const hosted = import.meta.env.MODE === 'web-release'
+  const editorOnly = state.previewUnavailable
+  const codeOnly = hosted || editorOnly
   const hidden = state.showInfo ? 'hidden' : ''
   const { t } = state.translation
 
@@ -64,25 +66,25 @@ export default function toolbar(state, emit) {
       <i class="fas fa-folder-open" aria-hidden="true"></i>
       <span>${isZh ? '补丁库' : 'Patches'}</span>
     </button>
-    ${icon('run', `fa-play-circle ${hidden}`, t('toolbar.run'), 'editor: eval all')}
-    ${icon('clear', `fa fa-trash ${hidden}`, t('toolbar.clear'), 'clear all')}
-    ${hosted ? '' : icon(
+    ${editorOnly ? '' : icon('run', `fa-play-circle ${hidden}`, t('toolbar.run'), 'editor: eval all')}
+    ${icon('clear', `fa fa-trash ${hidden}`, t(editorOnly ? 'toolbar.clear-code' : 'toolbar.clear'), 'clear all')}
+    ${codeOnly ? '' : icon(
       'mic-input',
       `${micActive ? 'fa-microphone icon-media-active' : 'fa-microphone-slash'} ${hidden}`,
       micTitle,
       'media: toggle microphone'
     )}
-    ${hosted ? '' : icon(
+    ${codeOnly ? '' : icon(
       'cam-input',
       `${camActive ? 'fa-video icon-media-active' : 'fa-video-slash'} ${hidden}`,
       camTitle,
       'media: toggle camera'
     )}
-    ${icon('screencap', `${hosted ? 'fa-download' : 'fa-camera'} ${hidden}`, t(hosted ? 'toolbar.save-code' : 'toolbar.screencap'), 'screencap')}
-    ${hosted ? '' : toggleExtensions}
+    ${icon('screencap', `${codeOnly ? 'fa-download' : 'fa-camera'} ${hidden}`, t(codeOnly ? 'toolbar.save-code' : 'toolbar.screencap'), 'screencap')}
+    ${codeOnly ? '' : toggleExtensions}
     ${icon('shuffle', 'fa-random', t('toolbar.shuffle'), 'gallery:showExample')}
-    ${icon('mutator', `fa-dice ${hidden}`, t('toolbar.random'), 'editor: randomize')}
-    ${state.serverURL === null ? '' : icon('share', `fa-upload ${hidden}`, t('toolbar.upload'), 'gallery:shareSketch')}
+    ${editorOnly ? '' : icon('mutator', `fa-dice ${hidden}`, t('toolbar.random'), 'editor: randomize')}
+    ${editorOnly || state.serverURL === null ? '' : icon('share', `fa-upload ${hidden}`, t('toolbar.upload'), 'gallery:shareSketch')}
     ${toggleInfo}
   </div>`
 }
