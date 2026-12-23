@@ -8,10 +8,10 @@ carriers:
 locales:
   en:
     display_name: Hydra Video Synth
-    summary: Live-coding WebGL modular video synthesizer with CodeMirror editor, audio/camera inputs, Nimi AI Visual Patch Director, and Nimi PC Patch Library.
+    summary: Code moving visuals over a live WebGL canvas. Combine waves, noise and geometric shapes, then run the sketch again to see what each change does.
   zh:
     display_name: Hydra 视频合成器
-    summary: 实时编程 WebGL 模块化视频合成器，内置 CodeMirror 编辑器、音频与摄像头输入、Nimi AI 视觉补丁导演与 Nimi PC 补丁库。
+    summary: 在 WebGL 画布上用代码制作动态影像。组合波纹、噪声和几何图形，修改参数后重新运行，观察画面的变化。
 surface_tone: dark
 access_mode: guest-preview
 public_slug: hydra
@@ -48,6 +48,77 @@ local_development:
     command: pnpm run dev:web
     local_port: 4410
 metadata:
+  storefront:
+    schema_version: 2
+    default_locale: en
+    primary_genre: video-media
+    secondary_genres:
+      - creative-studio
+    tag_ids:
+      - video
+      - creativity
+      - editing
+    brand:
+      accent_color: "#9967EF"
+      surface_tone: dark
+    locales:
+      en:
+        tagline: Write a few lines and watch the pattern move
+        highlights:
+          - id: kaleidoscope-tip
+            title: Run a whole sketch
+            description: Run related lines together so each part of your patch is available to the fresh preview.
+            showcase_id: kaleidoscope
+      zh:
+        tagline: 写几行代码，让图案动起来
+        highlights:
+          - id: kaleidoscope-tip
+            title: 运行整段代码
+            description: 把相互依赖的代码一起运行，让每次新建的预览都包含完整效果。
+            showcase_id: kaleidoscope
+    media:
+      capsule_wide:
+        default: assets/storefront/wide.png
+        alt:
+          en: Hydra Video Synth beside a luminous spiral of multicolored lines
+          zh: Hydra Video Synth 标志与彩色发光线条组成的螺旋
+      hero_banner:
+        default: assets/storefront/wide.png
+        alt:
+          en: Hydra Video Synth beside a luminous spiral of multicolored lines
+          zh: Hydra Video Synth 标志与彩色发光线条组成的螺旋
+        focal_point:
+          x: 0.5
+          y: 0.5
+      showcase:
+        - id: oscillator
+          kind: poster
+          target_carrier: hosted-web
+          is_fictional_sample: true
+          default: assets/storefront/oscillator.png
+          title:
+            en: Bend a wave
+            zh: 让波纹弯曲
+          caption:
+            en: Start with an oscillator, rotate the pattern and use noise to bend its stripes. Change the frequency to bring the bands closer together.
+            zh: 从振荡器开始，旋转图案，再用噪声扭曲条纹。调整频率，看看色带间距如何变化。
+          alt:
+            en: Original example code above an undulating WebGL pattern in blue and green
+            zh: 原创示例代码和在 WebGL 画布上起伏的蓝绿色波纹
+        - id: kaleidoscope
+          kind: poster
+          target_carrier: hosted-web
+          is_fictional_sample: true
+          default: assets/storefront/kaleidoscope.png
+          title:
+            en: Build a kaleidoscope
+            zh: 组合万花筒图案
+          caption:
+            en: Repeat a hexagon and apply kaleidoscope symmetry. Multiply it by a colorful oscillator to light up the edges.
+            zh: 重复排列六边形，叠加万花筒对称效果，再与彩色振荡器的输出相乘，让边缘显出颜色。
+          alt:
+            en: Sample live sketch of colorful mirrored hexagons on a black canvas beside the code
+            zh: 黑色画布上呈镜像排列的彩色六边形，左侧显示示例代码
   release_notes: NIMI_RELEASE_NOTES.md
   icon: assets/icon.png
   homepage_url: https://github.com/nimiplatform/hydra

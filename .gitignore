@@ -8,6 +8,7 @@ backend/certs
 .nimi/local
 dist/renderer
 dist/nimi-app
+/dist/nimi-storefront/
 dist-web
 *.nimiapp
 
