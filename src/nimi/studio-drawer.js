@@ -112,6 +112,7 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
   let streaming = false
   let currentAbortController = null
   let generatedCode = ''
+  let generatedSave = null
   let explanationText = ''
   let aiStatus = { kind: 'hidden', text: '' }
   let libraryStatus = { kind: 'hidden', text: '' }
@@ -126,9 +127,7 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
   }
 
   function applyCodeLive(code) {
-    const clean = String(code || '').trim()
-    if (!clean) return
-    emitter.emit('editor: apply and run code', clean)
+    emitter.emit('editor: apply and run code', code)
   }
 
   function insertCodeIntoEditor(code) {
@@ -138,9 +137,7 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
   }
 
   function loadCodeIntoEditorOnly(code) {
-    const clean = String(code || '').trim()
-    if (!clean) return
-    emitter.emit('editor: load code', clean)
+    emitter.emit('editor: load code', code)
   }
 
   // ── Build persistent DOM skeleton (never destroys <nimi-model-pill> or inputs) ──
@@ -329,7 +326,11 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
   saveGuestBtn.type = 'button'
   saveGuestBtn.className = 'nimi-btn'
   saveGuestBtn.dataset.nimiAction = 'save-guest-patch'
-  saveButtons.append(savePcBtn, saveGuestBtn)
+  const cancelGeneratedBtn = document.createElement('button')
+  cancelGeneratedBtn.type = 'button'
+  cancelGeneratedBtn.className = 'nimi-btn'
+  cancelGeneratedBtn.dataset.nimiAction = 'cancel-generated-save'
+  saveButtons.append(savePcBtn, saveGuestBtn, cancelGeneratedBtn)
   saveForm.append(saveLabel, patchNameInput, saveButtons)
 
   const libStatusBanner = document.createElement('div')
@@ -386,6 +387,30 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
   function setLibraryStatus(kind, text) {
     libraryStatus = { kind, text }
     renderLibraryStatus()
+  }
+
+  function showLocalError(result) {
+    const messages = {
+      empty: '无法保存空白补丁。',
+      quota: '本地存储空间不足，补丁库未更改。',
+      storage: '无法更新本地补丁，补丁库未更改。',
+    }
+    setLibraryStatus('error', getZh() ? messages[result.reason] : result.message)
+  }
+
+  function renderSaveSource() {
+    const zh = getZh()
+    saveLabel.textContent = generatedSave
+      ? zh ? '保存 AI 生成的补丁（不替换编辑器代码）' : 'Save AI patch without replacing editor code'
+      : zh ? '保存当前编辑器补丁' : 'Save active editor patch'
+    cancelGeneratedBtn.hidden = !generatedSave
+    cancelGeneratedBtn.textContent = zh ? '取消' : 'Cancel'
+  }
+
+  function resetSaveSource() {
+    patchNameInput.value = generatedSave?.editorPatchName ?? ''
+    generatedSave = null
+    renderSaveSource()
   }
 
   function renderAiStatus() {
@@ -474,6 +499,7 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
       runBtn.className = 'nimi-btn nimi-btn-accent'
       runBtn.textContent = zh ? '加载并运行' : 'Load & Run'
       runBtn.addEventListener('click', () => {
+        if (generatedSave) resetSaveSource()
         applyCodeLive(patch.code)
         patchNameInput.value = patch.name
       })
@@ -483,6 +509,7 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
       loadOnlyBtn.className = 'nimi-btn'
       loadOnlyBtn.textContent = zh ? '仅载入代码' : 'Load Code'
       loadOnlyBtn.addEventListener('click', () => {
+        if (generatedSave) resetSaveSource()
         loadCodeIntoEditorOnly(patch.code)
         patchNameInput.value = patch.name
       })
@@ -502,7 +529,8 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
             setLibraryStatus('info', zh ? `已从 Nimi PC 删除「${patch.name}」。` : `Deleted "${patch.name}" from Nimi PC.`)
           }
         } else {
-          library.deleteGuestPatch(patch.id)
+          const res = library.deleteGuestPatch(patch.id)
+          if (res.status === 'error') return showLocalError(res)
           setLibraryStatus('info', zh ? `已删除本地补丁「${patch.name}」。` : `Deleted local patch "${patch.name}".`)
         }
       })
@@ -643,7 +671,7 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
     renderAiStatus()
 
     // Patch library labels
-    saveLabel.textContent = zh ? '保存当前编辑器补丁' : 'Save active editor patch'
+    renderSaveSource()
     patchNameInput.placeholder = zh ? '给视觉补丁起个名字…' : 'Name this visual patch…'
     savePcBtn.textContent =
       librarySnapshot.syncState === 'saving'
@@ -865,40 +893,47 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
 
   saveGeneratedBtn.addEventListener('click', () => {
     if (!generatedCode.trim()) return
-    loadCodeIntoEditorOnly(generatedCode)
+    generatedSave = { code: generatedCode, editorPatchName: patchNameInput.value }
+    setLibraryStatus('hidden', '')
     const suggested = promptInput.value.trim().slice(0, 42) || 'AI Visual Patch'
     patchNameInput.value = suggested
     emitter.emit('nimi: set drawer', { open: true, tab: 'library' })
     patchNameInput.focus()
   })
 
+  cancelGeneratedBtn.addEventListener('click', () => {
+    resetSaveSource()
+    setLibraryStatus('hidden', '')
+  })
+
   saveGuestBtn.addEventListener('click', () => {
     const zh = getZh()
-    const code = getActiveEditorCode()
+    const code = generatedSave?.code ?? getActiveEditorCode()
     const res = library.saveGuestPatch({
       name: patchNameInput.value.trim() || (zh ? '本地补丁' : 'Local Patch'),
       code,
     })
     if (res.status === 'saved') {
-      patchNameInput.value = ''
+      resetSaveSource()
       setLibraryStatus(
         'info',
         zh ? `已保存到本地：「${res.patch.name}」。` : `Saved "${res.patch.name}" locally.`
       )
     } else {
-      setLibraryStatus('error', res.message)
+      showLocalError(res)
     }
   })
 
   savePcBtn.addEventListener('click', async () => {
     const zh = getZh()
-    const code = getActiveEditorCode()
+    const source = generatedSave
+    const code = source?.code ?? getActiveEditorCode()
     const res = await library.savePcPatch({
       name: patchNameInput.value.trim() || (zh ? 'Hydra 视觉补丁' : 'Hydra Patch'),
       code,
     })
     if (res.status === 'saved') {
-      patchNameInput.value = ''
+      if (generatedSave === source) resetSaveSource()
       setLibraryStatus(
         'info',
         zh ? `已保存「${res.patch.name}」到 Nimi PC。` : `Saved "${res.patch.name}" to Nimi PC.`
@@ -944,6 +979,7 @@ export function mountNimiStudioDrawer({ container, state, emitter, library = pat
   const onDrawerState = ({ open: nextOpen, tab: nextTab } = {}) => {
     if (typeof nextOpen === 'boolean') open = nextOpen
     if (nextTab === 'ai' || nextTab === 'library') activeTab = nextTab
+    if (generatedSave && (!open || activeTab !== 'library')) resetSaveSource()
     renderUI()
     if (open && activeTab === 'ai' && aiMode !== 'explain') {
       setTimeout(() => promptInput.focus(), 20)

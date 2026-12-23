@@ -61,35 +61,35 @@ export function normalizePatchList(list) {
   return normalized
 }
 
+function readGuestPatchList() {
+  const raw = window.localStorage.getItem(GUEST_PATCHES_STORAGE_KEY)
+  if (raw === null) return []
+  const parsed = JSON.parse(raw)
+  const patches = Array.isArray(parsed) ? parsed : parsed?.patches
+  if (!Array.isArray(patches)) throw new Error('Cannot read the local patch library.')
+  return normalizePatchList(patches)
+}
+
 export function readGuestPatchesFromLocalStorage() {
-  if (typeof window === 'undefined' || !window.localStorage) return []
   try {
-    const raw = window.localStorage.getItem(GUEST_PATCHES_STORAGE_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    if (Array.isArray(parsed)) return normalizePatchList(parsed)
-    if (parsed && Array.isArray(parsed.patches)) return normalizePatchList(parsed.patches)
-    return []
+    return readGuestPatchList()
   } catch {
+    // The editor can open without storage. Mutations must read the original data.
     return []
   }
 }
 
 export function writeGuestPatchesToLocalStorage(patches) {
-  if (typeof window === 'undefined' || !window.localStorage) return
-  try {
-    const normalized = normalizePatchList(patches)
-    window.localStorage.setItem(
-      GUEST_PATCHES_STORAGE_KEY,
-      JSON.stringify({
-        format: 'hydra.guest-patches/v1',
-        schemaVersion: 1,
-        patches: normalized,
-      })
-    )
-  } catch {
-    // Ignore browser quota errors.
-  }
+  const normalized = normalizePatchList(patches)
+  window.localStorage.setItem(
+    GUEST_PATCHES_STORAGE_KEY,
+    JSON.stringify({
+      format: 'hydra.guest-patches/v1',
+      schemaVersion: 1,
+      patches: normalized,
+    })
+  )
+  return normalized
 }
 
 async function readAssetText(assets, relativePath) {
@@ -604,48 +604,50 @@ export function createPatchLibraryController() {
 
   // ── Guest Local CRUD (always available without sign-in) ──────────────────
 
-  function saveGuestPatch({ id, name, code }) {
-    const cleanCode = String(code || '').trim()
-    if (!cleanCode) {
-      return { status: 'error', message: 'Cannot save an empty patch.' }
+  function updateGuestPatches(change) {
+    try {
+      const { patches, result } = change(readGuestPatchList())
+      const guestPatches = writeGuestPatchesToLocalStorage(patches)
+      setState({ guestPatches })
+      return result
+    } catch (error) {
+      const full = error.name === 'QuotaExceededError'
+      return {
+        status: 'error',
+        reason: full ? 'quota' : 'storage',
+        message: full
+          ? 'Not enough local storage. The patch library is unchanged.'
+          : 'Could not update local patches. The patch library is unchanged.',
+      }
     }
-    const cleanName = String(name || '').trim() || 'Guest Patch'
-    const now = new Date().toISOString()
-    const current = readGuestPatchesFromLocalStorage()
-    const existingIndex = id ? current.findIndex((p) => p.id === id) : -1
-    const entry =
-      existingIndex >= 0
-        ? {
-            ...current[existingIndex],
-            name: cleanName,
-            code: cleanCode,
-            updatedAt: now,
-          }
-        : {
-            id: id || createPatchId(),
-            name: cleanName,
-            code: cleanCode,
-            createdAt: now,
-            updatedAt: now,
-          }
+  }
 
-    const next =
-      existingIndex >= 0
-        ? current.map((p, idx) => (idx === existingIndex ? entry : p))
-        : [entry, ...current]
-    writeGuestPatchesToLocalStorage(next)
-    const normalized = normalizePatchList(next)
-    setState({ guestPatches: normalized })
-    return { status: 'saved', scope: 'guest', patch: entry }
+  function saveGuestPatch({ id, name, code }) {
+    if (typeof code !== 'string' || !code.trim()) {
+      return { status: 'error', reason: 'empty', message: 'Cannot save an empty patch.' }
+    }
+    return updateGuestPatches((current) => {
+      const existing = current.find(p => p.id === id)
+      const now = new Date().toISOString()
+      const entry = {
+        id: id || createPatchId(),
+        name: String(name || '').trim() || 'Guest Patch',
+        code,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      }
+      return {
+        patches: [entry, ...current.filter(p => p.id !== entry.id)],
+        result: { status: 'saved', scope: 'guest', patch: entry },
+      }
+    })
   }
 
   function deleteGuestPatch(id) {
-    const current = readGuestPatchesFromLocalStorage()
-    const next = current.filter((p) => p.id !== id)
-    writeGuestPatchesToLocalStorage(next)
-    const normalized = normalizePatchList(next)
-    setState({ guestPatches: normalized })
-    return { status: 'deleted', scope: 'guest', id }
+    return updateGuestPatches(current => ({
+      patches: current.filter(p => p.id !== id),
+      result: { status: 'deleted', scope: 'guest', id },
+    }))
   }
 
   // ── Nimi PC Managed Storage CRUD (on-demand guard) ───────────────────────
@@ -714,8 +716,7 @@ export function createPatchLibraryController() {
   }
 
   async function savePcPatch({ id, name, code }) {
-    const cleanCode = String(code || '').trim()
-    if (!cleanCode) {
+    if (typeof code !== 'string' || !code.trim()) {
       return { status: 'error', message: 'Cannot save an empty patch.' }
     }
 
@@ -750,13 +751,13 @@ export function createPatchLibraryController() {
           ? {
               ...basePatches[existingIndex],
               name: cleanName,
-              code: cleanCode,
+              code,
               updatedAt: now,
             }
           : {
               id: id || createPatchId(),
               name: cleanName,
-              code: cleanCode,
+              code,
               createdAt: now,
               updatedAt: now,
             }

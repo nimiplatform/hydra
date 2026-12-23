@@ -9,6 +9,8 @@ import {
 } from '../env.js'
 import { createPatchLibraryController } from '../patch-library.js'
 import { mountNimiStudioDrawer } from '../studio-drawer.js'
+import store from '../../stores/store.js'
+import editorStore from '../../stores/editor-store.js'
 
 describe('Nimi AI Visual Patch Studio Drawer', () => {
   let container
@@ -48,6 +50,7 @@ describe('Nimi AI Visual Patch Studio Drawer', () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     mounted?.destroy()
     library?.stop()
     container?.remove()
@@ -230,6 +233,86 @@ describe('Nimi AI Visual Patch Studio Drawer', () => {
     load.click()
     expect(loadedCodes.at(-1)).toBe(state.editor.editor.getValue())
     expect(appliedCodes).toEqual(previewUnavailable ? [] : [generated])
+  })
+
+  it('keeps unsaved editor text and saves only the selected generated patch', async () => {
+    store(state, emitter)
+    editorStore(state, emitter)
+    state.previewUnavailable = true
+    const original = '  osc(11).out()  \n'
+    let editorText = original
+    state.editor.editor.getValue = () => editorText
+    state.editor.editor.setValue = code => { editorText = code }
+    const generated = 'noise(18).out()'
+    const storage = { readJson: async () => ({ value: null }), writeJson: vi.fn() }
+    const stream = {
+      async *[Symbol.asyncIterator]() {
+        yield { type: 'delta', text: generated }
+        yield { type: 'completed' }
+      },
+    }
+    const scope = {
+      viewKey: 'user-1',
+      signal: new AbortController().signal,
+      client: { storage, ai: { text: { streamTurn: async () => stream } } },
+    }
+    setRequireRuntimeOverride(async () => ({ ok: true, scope }))
+    const click = action => container.querySelector(`[data-nimi-action="${action}"]`).click()
+    const patchName = container.querySelector('#nimi-patch-name-input')
+    patchName.value = 'Unfinished'
+    emitter.emit('nimi: set drawer', { open: true, tab: 'ai' })
+    container.querySelector('#nimi-hydra-prompt').value = 'slow ripples'
+    click('run-ai')
+    await vi.waitFor(() => expect(container.querySelector('.nimi-code-preview').textContent).toBe(generated))
+
+    click('save-generated')
+    expect(editorText).toBe(original)
+    expect(container.querySelector('.nimi-save-form label').textContent).toContain('AI patch')
+    expect(library.getSnapshot().guestPatches).toHaveLength(0)
+    click('cancel-generated-save')
+    expect(patchName.value).toBe('Unfinished')
+    expect(editorText).toBe(original)
+
+    emitter.emit('nimi: set drawer', { open: true, tab: 'ai' })
+    click('save-generated')
+    click('save-guest-patch')
+    expect(createPatchLibraryController().getSnapshot().guestPatches[0].code).toBe(generated)
+    expect(editorText).toBe(original)
+    expect(patchName.value).toBe('Unfinished')
+    click('save-guest-patch')
+    const draft = library.getSnapshot().guestPatches.find(p => p.name === 'Unfinished')
+    expect(draft.code).toBe(original)
+    editorText = ''
+    const card = Array.from(container.querySelectorAll('.nimi-patch-card')).find(c => c.textContent.includes('Unfinished'))
+    Array.from(card.querySelectorAll('button')).find(b => b.textContent === 'Load Code').click()
+    expect(editorText).toBe(original)
+
+    emitter.emit('nimi: set drawer', { open: true, tab: 'ai' })
+    click('save-generated')
+    click('save-pc-patch')
+    await vi.waitFor(() => expect(storage.writeJson).toHaveBeenCalledOnce())
+    expect(storage.writeJson.mock.calls[0][1].patches[0].code).toBe(generated)
+    expect(editorText).toBe(original)
+  })
+
+  it('reports failed local saves and deletions without discarding the list or typed name', () => {
+    emitter.emit('nimi: drawer-state', { open: true, tab: 'library' })
+    const saved = library.saveGuestPatch({ name: 'Original', code: 'osc(6).out()' })
+    const patchName = container.querySelector('#nimi-patch-name-input')
+    patchName.value = 'My draft'
+    const status = container.querySelector('[data-nimi-panel="library"] .nimi-status-banner')
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage full', 'QuotaExceededError')
+    })
+    container.querySelector('[data-nimi-action="save-guest-patch"]').click()
+    expect(status.textContent).toContain('Not enough local storage')
+    expect(patchName.value).toBe('My draft')
+    state.translation.selectedLanguage = 'zh'
+    emitter.emit('language: changed')
+    container.querySelector('.nimi-patch-card-actions .nimi-btn-danger').click()
+    expect(status.textContent).toContain('本地存储空间不足')
+    expect(library.getSnapshot().guestPatches).toEqual([saved.patch])
+    expect(createPatchLibraryController().getSnapshot().guestPatches).toEqual([saved.patch])
   })
 
   it('imports bundled hydra-synth, codemirror-minified addons, and Mutator cleanly', async () => {

@@ -168,7 +168,7 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     // Save local patch while disconnected
     const localSaved = library.saveGuestPatch({
       name: 'Local Rain',
-      code: 'noise(5, 0.2).out()',
+      code: '  noise(5, 0.2).out()  \n',
     })
     expect(localSaved.status).toBe('saved')
 
@@ -210,6 +210,8 @@ describe('Hydra Nimi PC Patch Library & Guest Isolation', () => {
     )
     expect(library.getSnapshot().pcPatches).toHaveLength(1)
     expect(library.getSnapshot().pcPatches[0].name).toBe('Local Rain')
+    const reloaded = await readRemotePatchLibrary(storage)
+    expect(reloaded.patches[0].code).toBe('  noise(5, 0.2).out()  \n')
 
     library.stop()
   })
